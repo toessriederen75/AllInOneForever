@@ -315,6 +315,14 @@ function AIO:LockOverlays()
     for i = used + 1, #overlays do overlays[i]:Hide(); overlays[i].button = nil end
 end
 
+--- The padlock in the bag and bank headers shows when lock mode is on.
+function AIO:PaintLockButtons()
+    for _, id in ipairs({ "inventory", "bank" }) do
+        local w = self.windows[id]
+        if w and w.lockButton and w.lockButton.SetActive then w.lockButton:SetActive(self.lockMode and true or false) end
+    end
+end
+
 --- Switches the lock mode on or off. `fromOptions`: reopen the options after.
 function AIO:SlotLockMode(on, fromOptions)
     if on then
@@ -323,6 +331,8 @@ function AIO:SlotLockMode(on, fromOptions)
         if fromOptions and _G.AllInOneOptions then AllInOneOptions:Hide() end
         self.lockMode = true
         self:Show("inventory")
+        -- At the bank its slots can be locked too.
+        if self.atBank and self.windows.bank and not ns.noBank then self:Show("bank") end
         if not banner then
             banner = CreateFrame("Frame", "AllInOneSlotLockBanner", UIParent)
             banner:SetFrameStrata("DIALOG")
@@ -345,12 +355,14 @@ function AIO:SlotLockMode(on, fromOptions)
             tinsert(UISpecialFrames, "AllInOneSlotLockBanner")
         end
         banner:Show()
+        self:PaintLockButtons()
         self:RefreshAll()
     else
         if not self.lockMode then return end
         self.lockMode = false
         for _, o in ipairs(overlays) do o:Hide(); o.button = nil end
         if banner and banner:IsShown() then banner:Hide() end
+        self:PaintLockButtons()
         self:RefreshAll()
         if backToOptions then
             backToOptions = nil

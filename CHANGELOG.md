@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.46.0
+- Bags and bank: a padlock button next to Sort switches the slot lock mode on and off. At the bank the bank window opens with it, so bank slots can be kept out of sorting too (they get the small padlock and are skipped when the bank is sorted). The button is lit while lock mode is on.
+
 ## 2.45.4
 - Battlegrounds and instances: no more chat errors ("secret string value", BattlegroundChatFilters, whisper target). On the newer client chat lines there carry protected values, and Blizzard's chat code fails as soon as an addon's code ran in between. The chat module therefore no longer replaces the chat windows' AddMessage, and its filters (clickable web addresses, short channel numbers) are taken out inside instances and put back outside. Short names for guild, party etc. ([G], [P]) are no longer possible on this client; channel numbers stay short.
 - Error log: no longer replaces the game's error handler on the newer client (that made errors with protected text fail a second time in Blizzard's error window); it only looks at what the error window receives.

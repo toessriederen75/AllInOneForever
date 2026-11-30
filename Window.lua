@@ -153,6 +153,9 @@ local function ModernChrome(f, id, def)
         f.sortButton = HeaderButton(f, "sort", L["Sort"], function() AIO:Sort(id) end)
         f.sortButton:SetPoint("TOPRIGHT", x, -32)
         x = x - 30
+        f.lockButton = HeaderButton(f, "lock", L["Lock slots from sorting"], function() AIO:SlotLockMode(not AIO.lockMode) end)
+        f.lockButton:SetPoint("TOPRIGHT", x, -32)
+        x = x - 30
     end
     f.optionsButton = HeaderButton(f, "gear", L["Options"],
         function() AIO:OpenOptions(AIO.windowPages and AIO.windowPages[id] or "bags") end)
@@ -208,6 +211,9 @@ local function DrawnChrome(f, id, def)
     if def.CanSort then
         f.sortButton = HeaderButton(f, "sort", L["Sort"], function() AIO:Sort(id) end)
         f.sortButton:SetPoint("TOPRIGHT", x, -34)
+        x = x - 30
+        f.lockButton = HeaderButton(f, "lock", L["Lock slots from sorting"], function() AIO:SlotLockMode(not AIO.lockMode) end)
+        f.lockButton:SetPoint("TOPRIGHT", x, -34)
         x = x - 30
     end
     f.optionsButton = HeaderButton(f, "gear", L["Options"],
