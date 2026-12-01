@@ -273,7 +273,14 @@ function M:Refresh()
     if not layer then
         layer = CreateFrame("Frame", nil, canvas)
         layer:SetAllPoints(canvas)
-        layer:SetFrameLevel(canvas:GetFrameLevel() + 31)
+    end
+    -- Above every pin of Blizzard's: a learnt flight point gets Blizzard's
+    -- own taxi pin on the same spot, which hid ours (and its frame levels
+    -- climb as the map adds pins). Checked again on every refresh.
+    local top = math.min((canvas:GetFrameLevel() or 0) + 2000, 9000)
+    if layer:GetFrameLevel() ~= top then
+        layer:SetFrameLevel(top)
+        for _, p in ipairs(pins) do p:SetFrameLevel(top + 2) end
     end
     local wm = _G.WorldMapFrame
     local mapID = self.enabled and wm and wm:IsShown() and wm.GetMapID and wm:GetMapID()
@@ -349,8 +356,11 @@ local function Hook()
     HookLabel()
     if hooked then return end
     hooked = true
-    wm:HookScript("OnShow", function() M:Refresh() end)
-    if wm.OnMapChanged then hooksecurefunc(wm, "OnMapChanged", function() M:Refresh() end) end
+    -- Again on the next frame: right after opening, the map's canvas may not
+    -- have its size yet, and Blizzard adds its pins only then.
+    local function Soon() M:Refresh(); C_Timer.After(0, function() M:Refresh() end) end
+    wm:HookScript("OnShow", Soon)
+    if wm.OnMapChanged then hooksecurefunc(wm, "OnMapChanged", Soon) end
     if wm.OnCanvasScaleChanged then hooksecurefunc(wm, "OnCanvasScaleChanged", Rescale) end
     if wm.ScrollContainer then
         wm.ScrollContainer:HookScript("OnSizeChanged", function() M:Refresh() end)

@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.46.1
+- Map details: the icons (flight masters, zone crossings, dungeon entrances) lie above Blizzard's own map pins again – a learnt flight point got Blizzard's taxi pin on the same spot, which hid ours. The icons are also placed again a moment after the map opens or changes, when the map has its final size.
+
 ## 2.46.0
 - Bags and bank: a padlock button next to Sort switches the slot lock mode on and off. At the bank the bank window opens with it, so bank slots can be kept out of sorting too (they get the small padlock and are skipped when the bank is sorted). The button is lit while lock mode is on.
 
