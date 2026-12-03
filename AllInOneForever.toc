@@ -27,6 +27,7 @@ Bags.lua
 Modules\Merchant.lua
 Modules\Quests.lua
 Modules\QuestDone.lua
+Modules\QuestTracker.lua
 Modules\Buffs.lua
 Modules\Consumables.lua
 Modules\WellFed.lua
