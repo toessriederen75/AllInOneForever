@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.47.2
+- Quest tracker: a click on an objective or on "Quest Complete!" opens the map at the quest – on clients with map and quest log in one window with the quest selected, otherwise the map of the quest's place (with Questie installed it marks quest givers and goals there).
+
 ## 2.47.1
 - Quest tracker: dungeon, raid and elite tag also from the quest log's own text (older clients).
 
