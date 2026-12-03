@@ -110,6 +110,17 @@ local function Tag(questID)
     return ""
 end
 
+-- Older clients name the kind of quest in the quest log itself.
+local TAG_TEXT = {
+    [_G.LFG_TYPE_DUNGEON or "Dungeon"] = "D", Dungeon = "D", Dungeon_Heroic = "D",
+    [_G.RAID or "Raid"] = "R", Raid = "R", [_G.ELITE or "Elite"] = "+", Elite = "+",
+}
+local function TagOf(questID, text)
+    local t = questID and Tag(questID) or ""
+    if t == "" and type(text) == "string" then t = TAG_TEXT[text] or "" end
+    return t
+end
+
 --- Objectives of a quest: list of { text, done }.
 local function Objectives(index, questID)
     local list = {}
@@ -265,7 +276,7 @@ local function Collect()
                         groups[#groups + 1] = current
                     end
                     current.quests[#current.quests + 1] = {
-                        title = title, level = level or 0, tag = questID and Tag(questID) or "",
+                        title = title, level = level or 0, tag = TagOf(questID, e[3]),
                         done = done, index = i, id = questID, objectives = e.objs or {},
                         item = e.item,
                     }

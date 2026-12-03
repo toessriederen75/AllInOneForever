@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.47.1
+- Quest tracker: dungeon, raid and elite tag also from the quest log's own text (older clients).
+
 ## 2.47.0
 - New: Quest tracker (Quests). All quests of your log, grouped by place like the quest log (zone, dungeon, class, city – the current zone first), with level, dungeon/raid tag, objectives and "Quest Complete!". Quests that need an item get its button in front – one click uses it (with count and cooldown). Places folded in the quest log are read too. Click a place or quest to fold it, Shift-click to link the quest in the chat, right-click to hide a quest; click the title to fold all, Alt + drag to move it. Blizzard's tracker is hidden while it is on (switchable). Options: only watched quests, current zone first, quest items, finished objectives, width, height, text size.
 
