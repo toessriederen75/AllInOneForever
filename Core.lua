@@ -260,6 +260,7 @@ AIO.defaults = {
     partialTop    = false,  -- the unfilled row at the top instead of the bottom
     sortBottom    = false,  -- sorting fills the last slots first
     questFirst    = true,   -- quest items before everything else
+    sortReagents  = true,   -- sorting puts reagents into the reagent bag first
     itemLevel     = true,
     junkIcon      = true,
     locked        = false,

@@ -87,6 +87,16 @@ local general = {
         end
     end },
 }
+-- Only where there is a reagent bag (WoW Forever).
+if AIO.REAGENTBAG then
+    for i, option in ipairs(general) do
+        if option.label == L["Quest items first"] then
+            table.insert(general, i + 1, Toggle("sortReagents", L["Reagents into the reagent bag"],
+                L["Sorting first puts the reagents from your bags into the reagent bag, as far as there is room."]))
+            break
+        end
+    end
+end
 -- Forever keeps Blizzard's bank: no setting for it.
 if ns.noBank then
     for i = #general, 1, -1 do
