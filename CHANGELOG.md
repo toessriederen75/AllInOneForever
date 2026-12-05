@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.50.5
+- Blessing and seal menu, quest tracker: no more errors in combat about a "secret number value" – on the newer client cooldown times can be protected; they now go to the cooldown spiral unchecked.
+
 ## 2.50.4
 - Threat on nameplates: the number now stands left of the health bar – on the right the level box covered it, only "%" was left to see. "Right of the bar" places it past the level box.
 

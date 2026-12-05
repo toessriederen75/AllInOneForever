@@ -19,6 +19,18 @@ if ns.env then setfenv(1, ns.env) end
 local AIO, L = ns.AIO, ns.L
 local Style = AIO.Style
 
+-- Cooldown spiral. On the newer client the times can be protected values,
+-- which can't be compared: they go to the spiral unchecked (it can show
+-- them), and nothing breaks if it can't.
+local function ShowCooldown(cd, start, dur, on)
+    local secret = _G.issecretvalue
+    if secret and (secret(start) or secret(dur) or secret(on)) then
+        if not pcall(cd.SetCooldown, cd, start, dur) then cd:Clear() end
+        return
+    end
+    if start and dur and dur > 1.5 and on ~= 0 then cd:SetCooldown(start, dur) else cd:Clear() end
+end
+
 if GetLocale() == "deDE" then
     L["Blessing menu"]          = "Segen-Menü"
     L["Paladin: all blessings behind one button."] = "Paladin: alle Segen hinter einem Knopf."
@@ -253,7 +265,7 @@ local function NewMenu(key, spec)
         for _, b in ipairs(buttons) do
             if b:IsShown() and b.spellName then
                 local start, dur = SpellCooldown(b.spellName)
-                if start and dur and dur > 1.5 then b.cd:SetCooldown(start, dur) else b.cd:Clear() end
+                ShowCooldown(b.cd, start, dur)
             end
         end
     end
