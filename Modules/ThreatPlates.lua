@@ -55,6 +55,7 @@ local IsSecret = _G.issecretvalue or function() return false end
 local GREEN, YELLOW, RED, GREY = { 0.3, 1, 0.3 }, { 1, 0.85, 0.2 }, { 1, 0.25, 0.25 }, { 0.8, 0.8, 0.8 }
 
 local texts = {}     -- nameplate unit -> font string holder
+local units = {}     -- nameplate units shown right now
 
 local function IsTank()
     local role = M.db.role
@@ -79,7 +80,10 @@ local function Holder(unit)
     if plate.IsForbidden and plate:IsForbidden() then return end
     if not plate.aioThreat then
         local f = CreateFrame("Frame", nil, plate)
-        f:SetSize(1, 1)
+        -- Needs a place of its own, else the game draws nothing of it.
+        f:SetAllPoints(plate)
+        local uf = plate.UnitFrame
+        f:SetFrameLevel(((uf and uf.GetFrameLevel and uf:GetFrameLevel()) or plate:GetFrameLevel() or 0) + 10)
         f.text = f:CreateFontString(nil, "OVERLAY")
         plate.aioThreat = f
     end
@@ -89,7 +93,8 @@ local function Holder(unit)
 end
 
 local function Anchor(h, plate)
-    local bar = plate.UnitFrame and plate.UnitFrame.healthBar
+    local uf = plate.UnitFrame
+    local bar = uf and (uf.healthBar or (uf.HealthBarsContainer and uf.HealthBarsContainer.healthBar))
     local anchor = bar or plate
     local pos = M.db.position
     h.text:SetFontObject(Style.Font(M.db.size, "OUTLINE"))
@@ -136,7 +141,7 @@ local function Update(unit)
 end
 
 local function UpdateAll()
-    for unit in pairs(texts) do Update(unit) end
+    for unit in pairs(units) do Update(unit) end
 end
 
 local ticker
@@ -152,7 +157,7 @@ function M:OnEnable()
     if C_NamePlate and C_NamePlate.GetNamePlates then
         for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
             local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
-            if unit then Update(unit) end
+            if unit then units[unit] = true; Update(unit) end
         end
     end
     Ticker(InCombatLockdown())
@@ -165,13 +170,23 @@ end
 
 function M:OnSettingChanged() UpdateAll() end
 
-M:On("NAME_PLATE_UNIT_ADDED", function(unit) Update(unit) end)
+M:On("NAME_PLATE_UNIT_ADDED", function(unit) units[unit] = true; Update(unit) end)
 M:On("NAME_PLATE_UNIT_REMOVED", function(unit)
     local h = texts[unit]
     if h then h.text:Hide() end
-    texts[unit] = nil
+    texts[unit], units[unit] = nil, nil
 end)
-M:On("UNIT_THREAT_LIST_UPDATE", function(unit) if unit and texts[unit] then Update(unit) end end)
-M:On("UNIT_THREAT_SITUATION_UPDATE", function(unit) if unit and texts[unit] then Update(unit) end end)
+-- The game reports threat by unit ("target", "nameplate3" …): every plate
+-- showing that unit is updated.
+local function ThreatChanged(unit)
+    if not unit then return end
+    if units[unit] then Update(unit) return end
+    for u in pairs(units) do
+        local ok, same = pcall(UnitIsUnit, u, unit)
+        if ok and same == true then Update(u) end
+    end
+end
+M:On("UNIT_THREAT_LIST_UPDATE", ThreatChanged)
+M:On("UNIT_THREAT_SITUATION_UPDATE", ThreatChanged)
 M:On("PLAYER_REGEN_DISABLED", function() Ticker(true); UpdateAll() end)
 M:On("PLAYER_REGEN_ENABLED", function() Ticker(false); UpdateAll() end)

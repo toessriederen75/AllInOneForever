@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.50.1
+- Threat on nameplates: the percent now shows up – its frame had no place of its own on the nameplate, so the game drew nothing. Also finds the health bar of the newer nameplates, sits above them, and follows threat changes reported for "target" and the like.
+
 ## 2.50.0
 - New: Threat on nameplates (Display). Blizzard's nameplates get your threat in percent on each enemy you fight, coloured for your role – tank: green holding it safely, yellow someone is close, red lost; damage/healer: green safe, yellow from 80 %, red you have it. Role automatic (assigned role, defensive stance, bear form, Righteous Fury) or set by hand; position right, left or above the name; text size; optionally only in a group.
 
