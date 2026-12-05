@@ -1,10 +1,15 @@
--- AllInOne: blessing menu for paladins. One button; a click opens a list of
--- every blessing you know, a click on one casts it on your target (on
--- yourself without a friendly target, as the game does). The button shows
--- the blessing used last. Alt + drag moves it.
+-- AllInOne: paladin spell menus – one for blessings, one for seals. Each is
+-- one button; a click opens a list of every spell of that kind you know, a
+-- click on one casts it (blessings on your target, on yourself without a
+-- friendly target, as the game does; seals on yourself). The button shows
+-- the spell used last. Alt + drag moves it.
 --
--- All buttons are the game's secure buttons, so the list opens and casts in
--- combat too. The list is rebuilt when you learn a spell (out of combat).
+-- Which spells: a list of the known ones, plus every spell in your spell
+-- book whose name begins like them ("Seal …", "Siegel …"), so seals or
+-- blessings the client adds (WoW Forever) are found too.
+--
+-- All buttons are the game's secure buttons, so the lists open and cast in
+-- combat too. They are rebuilt when you learn a spell (out of combat).
 --
 -- Cost: nothing for other classes; for paladins a handful of buttons and a
 -- cooldown update when spell cooldowns change.
@@ -19,6 +24,10 @@ if GetLocale() == "deDE" then
     L["Paladin: all blessings behind one button."] = "Paladin: alle Segen hinter einem Knopf."
     L["Paladins only. One button opens a list of every blessing you know; a click on one casts it on your target. The button shows the blessing you used last. Hold Alt and drag it to move it."] =
         "Nur für Paladine. Ein Knopf öffnet eine Liste aller Segen, die du kennst; ein Klick darauf wirkt ihn auf dein Ziel. Der Knopf zeigt den zuletzt benutzten Segen. Mit gedrückter Alt-Taste verschiebst du ihn."
+    L["Seal menu"]              = "Siegel-Menü"
+    L["Paladin: all seals behind one button."] = "Paladin: alle Siegel hinter einem Knopf."
+    L["Paladins only. One button opens a list of every seal you know; a click on one casts it. The button shows the seal you used last. Hold Alt and drag it to move it."] =
+        "Nur für Paladine. Ein Knopf öffnet eine Liste aller Siegel, die du kennst; ein Klick darauf wirkt es. Der Knopf zeigt das zuletzt benutzte Siegel. Mit gedrückter Alt-Taste verschiebst du ihn."
     L["Greater blessings"]      = "Grosse Segen"
     L["Close the list after casting"] = "Liste nach dem Wirken schliessen"
     L["List opens"]             = "Liste öffnet sich"
@@ -29,55 +38,10 @@ if GetLocale() == "deDE" then
     L["Button size"]            = "Knopfgrösse"
     L["Reset position"]         = "Position zurücksetzen"
     L["Blessings"]              = "Segen"
-    L["Click: list of blessings · Alt + drag: move"] = "Klick: Liste der Segen · Alt + Ziehen: verschieben"
+    L["Seals"]                  = "Siegel"
+    L["Click: open the list · Alt + drag: move"] = "Klick: Liste öffnen · Alt + Ziehen: verschieben"
     L["Changes take effect after combat."] = "Änderungen gelten nach dem Kampf."
 end
-
--- Rank 1 of each blessing; the name casts the highest rank you know.
-local BLESSINGS = {
-    20217, -- Kings
-    19740, -- Might
-    19742, -- Wisdom
-    1038,  -- Salvation
-    19977, -- Light
-    20911, -- Sanctuary
-    1022,  -- Protection
-    1044,  -- Freedom
-    6940,  -- Sacrifice
-}
-local GREATER = {
-    25898, -- Greater Kings
-    25782, -- Greater Might
-    25894, -- Greater Wisdom
-    25895, -- Greater Salvation
-    25890, -- Greater Light
-    25899, -- Greater Sanctuary
-}
-
-local defaults = {
-    greater = true, close = true, direction = "UP", size = 40, last = nil,
-    point = { "CENTER", "UIParent", "CENTER", -260, -160 },
-}
-
-local M = AIO:NewModule("blessings", {
-    title    = L["Blessing menu"],
-    short    = L["Paladin: all blessings behind one button."],
-    desc     = L["Paladins only. One button opens a list of every blessing you know; a click on one casts it on your target. The button shows the blessing you used last. Hold Alt and drag it to move it."],
-    category = "buffs",
-    default  = true,
-    defaults = defaults,
-    options  = {
-        { type = "toggle", key = "greater", label = L["Greater blessings"], half = true },
-        { type = "toggle", key = "close", label = L["Close the list after casting"], half = true },
-        { type = "select", key = "direction", label = L["List opens"], width = 140, values = {
-            { value = "UP", label = L["Up"] }, { value = "DOWN", label = L["Down"] },
-            { value = "LEFT", label = L["Left"] }, { value = "RIGHT", label = L["Right"] } } },
-        { type = "slider", key = "size", label = L["Button size"], min = 28, max = 56, step = 2 },
-        { type = "button", label = L["Reset position"], func = function(m)
-            m.db.point = nil; AIO.CopyDefaults(m.db, defaults); m:Place()
-        end },
-    },
-})
 
 local function IsPaladin()
     local _, class = UnitClass("player")
@@ -109,17 +73,46 @@ local function SpellCooldown(name)
     if GetSpellCooldown then return GetSpellCooldown(name) end
 end
 
--- ---------------------------------------------------------------------------
--- Buttons
--- ---------------------------------------------------------------------------
-
-local main, flyout
-local buttons = {}
-
-local function SavePosition()
-    local point, _, rel, x, y = main:GetPoint(1)
-    if point then M.db.point = { point, "UIParent", rel, math.floor((x or 0) + 0.5), math.floor((y or 0) + 0.5) } end
+--- Every spell in your spell book: list of { name, spellID }, ranks merged.
+local function SpellBook()
+    local out, seen = {}, {}
+    local function add(name, id)
+        if not name or not id then return end
+        if seen[name] then out[seen[name]][2] = id   -- a higher rank comes later
+        else out[#out + 1] = { name, id }; seen[name] = #out end
+    end
+    local SB = C_SpellBook
+    if SB and SB.GetNumSpellBookSkillLines and SB.GetSpellBookSkillLineInfo and SB.GetSpellBookItemInfo then
+        local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player or 0
+        for line = 1, SB.GetNumSpellBookSkillLines() do
+            local info = SB.GetSpellBookSkillLineInfo(line)
+            if info then
+                for i = info.itemIndexOffset + 1, info.itemIndexOffset + info.numSpellBookItems do
+                    local item = SB.GetSpellBookItemInfo(i, bank)
+                    if item and item.spellID and not item.isPassive and not item.isOffSpec then add(item.name, item.spellID) end
+                end
+            end
+        end
+    elseif GetNumSpellTabs and GetSpellTabInfo and GetSpellBookItemName then
+        local book = _G.BOOKTYPE_SPELL or "spell"
+        for tab = 1, GetNumSpellTabs() do
+            local _, _, offset, num = GetSpellTabInfo(tab)
+            for i = offset + 1, offset + num do
+                local name = GetSpellBookItemName(i, book)
+                local _, id = GetSpellBookItemInfo(i, book)
+                add(name, id)
+            end
+        end
+    end
+    return out
 end
+
+local OFFSET = {
+    UP    = { "BOTTOM", "TOP", 0, 1 },
+    DOWN  = { "TOP", "BOTTOM", 0, -1 },
+    LEFT  = { "RIGHT", "LEFT", -1, 0 },
+    RIGHT = { "LEFT", "RIGHT", 1, 0 },
+}
 
 local function Skin(b, size)
     b:SetSize(size, size)
@@ -139,148 +132,221 @@ local function Skin(b, size)
     end
 end
 
-local function ShowLast()
-    local id = M.db.last
-    local _, icon = SpellName(id or BLESSINGS[1])
-    main.icon:SetTexture(icon or 135995)
-end
+-- ---------------------------------------------------------------------------
+-- One menu (blessings or seals)
+-- ---------------------------------------------------------------------------
 
-local function Build()
-    if main then return end
-    main = CreateFrame("Button", "AllInOneBlessings", UIParent, "SecureHandlerClickTemplate")
-    main:SetFrameStrata("MEDIUM")
-    main:SetClampedToScreen(true)
-    main:SetMovable(true)
-    main:RegisterForClicks("AnyUp")
-    Skin(main, M.db.size)
+local function NewMenu(key, spec)
+    local defaults = {
+        close = true, direction = "UP", size = 40, last = nil, greater = true,
+        point = spec.point,
+    }
+    local options = {}
+    if spec.greater then
+        options[#options + 1] = { type = "toggle", key = "greater", label = L["Greater blessings"], half = true }
+    end
+    options[#options + 1] = { type = "toggle", key = "close", label = L["Close the list after casting"], half = true }
+    options[#options + 1] = { type = "select", key = "direction", label = L["List opens"], width = 140, values = {
+        { value = "UP", label = L["Up"] }, { value = "DOWN", label = L["Down"] },
+        { value = "LEFT", label = L["Left"] }, { value = "RIGHT", label = L["Right"] } } }
+    options[#options + 1] = { type = "slider", key = "size", label = L["Button size"], min = 28, max = 56, step = 2 }
+    options[#options + 1] = { type = "button", label = L["Reset position"], func = function(m)
+        m.db.point = nil; AIO.CopyDefaults(m.db, defaults); m:Place()
+    end }
 
-    flyout = CreateFrame("Frame", nil, main, "SecureHandlerStateTemplate")
-    flyout:Hide()
-    main:SetFrameRef("flyout", flyout)
-    -- Opens and closes the list, also in combat.
-    main:SetAttribute("_onclick", [[
-        local f = self:GetFrameRef("flyout")
-        if f:IsShown() then f:Hide() else f:Show() end
-    ]])
+    local M = AIO:NewModule(key, {
+        title = spec.title, short = spec.short, desc = spec.desc,
+        category = "buffs", default = true, defaults = defaults, options = options,
+    })
 
-    main:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText(L["Blessings"], 1, 1, 1)
-        GameTooltip:AddLine(L["Click: list of blessings · Alt + drag: move"], 0.6, 0.6, 0.6)
-        if InCombatLockdown() then GameTooltip:AddLine(L["Changes take effect after combat."], 0.6, 0.6, 0.6) end
-        GameTooltip:Show()
-    end)
-    main:SetScript("OnLeave", GameTooltip_Hide)
-    Style.AltDrag(main, main, SavePosition)
-end
+    local main, flyout
+    local buttons = {}
 
-local function SpellButton(i)
-    local b = buttons[i]
-    if b then return b end
-    b = CreateFrame("Button", nil, flyout, "SecureActionButtonTemplate")
-    b:RegisterForClicks("AnyUp", "AnyDown")
-    b:SetAttribute("type", "spell")
-    b.cd = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
-    b.cd:SetAllPoints()
-    -- Close the list after the click (secure, so in combat too).
-    SecureHandlerWrapScript(b, "OnClick", main, "", [[
-        if self:GetAttribute("aioClose") then self:GetParent():Hide() end
-    ]])
-    b:HookScript("OnClick", function(self)
-        M.db.last = self.spellID
-        ShowLast()
-    end)
-    b:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        if self.spellID then GameTooltip:SetSpellByID(self.spellID) end
-        GameTooltip:Show()
-    end)
-    b:SetScript("OnLeave", GameTooltip_Hide)
-    buttons[i] = b
-    return b
-end
+    local function SavePosition()
+        local point, _, rel, x, y = main:GetPoint(1)
+        if point then M.db.point = { point, "UIParent", rel, math.floor((x or 0) + 0.5), math.floor((y or 0) + 0.5) } end
+    end
 
-local function UpdateCooldowns()
-    for _, b in ipairs(buttons) do
-        if b:IsShown() and b.spellName then
-            local start, dur = SpellCooldown(b.spellName)
-            if start and dur and dur > 1.5 then b.cd:SetCooldown(start, dur) else b.cd:Clear() end
+    local function ShowLast()
+        local _, icon = SpellName(M.db.last or spec.spells[1])
+        main.icon:SetTexture(icon or spec.icon)
+    end
+
+    --- The spells to list, in order: the known ones of our list, then the
+    --- spell book's others that begin the same way.
+    local function List()
+        local list, have = {}, {}
+        local function add(id, name)
+            name = name or SpellName(id)
+            if name and not have[name] then have[name] = true; list[#list + 1] = id end
+        end
+        for _, id in ipairs(spec.spells) do if Known(id) then add(id) end end
+        if spec.greater and M.db.greater then
+            for _, id in ipairs(spec.greater) do if Known(id) then add(id) end end
+        end
+        -- First word of the spell names ("Seal", "Siegel", "Blessing", "Segen").
+        local prefix = SpellName(spec.spells[1])
+        prefix = prefix and prefix:match("^(%S+)%s")
+        if prefix then
+            for _, s in ipairs(SpellBook()) do
+                if s[1]:sub(1, #prefix + 1) == prefix .. " " then add(s[2], s[1]) end
+            end
+        end
+        return list
+    end
+
+    local function Build()
+        if main then return end
+        main = CreateFrame("Button", "AllInOne" .. key, UIParent, "SecureHandlerClickTemplate")
+        main:SetFrameStrata("MEDIUM")
+        main:SetClampedToScreen(true)
+        main:SetMovable(true)
+        main:RegisterForClicks("AnyUp")
+        Skin(main, M.db.size)
+        flyout = CreateFrame("Frame", nil, main, "SecureHandlerStateTemplate")
+        flyout:Hide()
+        main:SetFrameRef("flyout", flyout)
+        -- Opens and closes the list, also in combat.
+        main:SetAttribute("_onclick", [[
+            local f = self:GetFrameRef("flyout")
+            if f:IsShown() then f:Hide() else f:Show() end
+        ]])
+        main:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(spec.name, 1, 1, 1)
+            GameTooltip:AddLine(L["Click: open the list · Alt + drag: move"], 0.6, 0.6, 0.6)
+            if InCombatLockdown() then GameTooltip:AddLine(L["Changes take effect after combat."], 0.6, 0.6, 0.6) end
+            GameTooltip:Show()
+        end)
+        main:SetScript("OnLeave", GameTooltip_Hide)
+        Style.AltDrag(main, main, SavePosition)
+    end
+
+    local function SpellButton(i)
+        local b = buttons[i]
+        if b then return b end
+        b = CreateFrame("Button", nil, flyout, "SecureActionButtonTemplate")
+        b:RegisterForClicks("AnyUp", "AnyDown")
+        b:SetAttribute("type", "spell")
+        if spec.self then b:SetAttribute("unit", "player") end
+        b.cd = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
+        b.cd:SetAllPoints()
+        -- Close the list after the click (secure, so in combat too).
+        SecureHandlerWrapScript(b, "OnClick", main, "", [[
+            if self:GetAttribute("aioClose") then self:GetParent():Hide() end
+        ]])
+        b:HookScript("OnClick", function(self)
+            M.db.last = self.spellID
+            ShowLast()
+        end)
+        b:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            if self.spellID then GameTooltip:SetSpellByID(self.spellID) end
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", GameTooltip_Hide)
+        buttons[i] = b
+        return b
+    end
+
+    local function UpdateCooldowns()
+        for _, b in ipairs(buttons) do
+            if b:IsShown() and b.spellName then
+                local start, dur = SpellCooldown(b.spellName)
+                if start and dur and dur > 1.5 then b.cd:SetCooldown(start, dur) else b.cd:Clear() end
+            end
         end
     end
-end
 
-local OFFSET = {
-    UP    = { "BOTTOM", "TOP", 0, 1 },
-    DOWN  = { "TOP", "BOTTOM", 0, -1 },
-    LEFT  = { "RIGHT", "LEFT", -1, 0 },
-    RIGHT = { "LEFT", "RIGHT", 1, 0 },
-}
-
-function M:Place()
-    if not main or InCombatLockdown() then return end
-    local p = self.db.point or defaults.point
-    main:ClearAllPoints()
-    main:SetPoint(p[1], UIParent, p[3] or p[1], p[4] or 0, p[5] or 0)
-end
-
-function M:Layout()
-    if not main then return end
-    if InCombatLockdown() then self.pending = true return end
-    self.pending = nil
-    local db = self.db
-    Skin(main, db.size)
-    local list = {}
-    for _, id in ipairs(BLESSINGS) do if Known(id) then list[#list + 1] = id end end
-    if db.greater then
-        for _, id in ipairs(GREATER) do if Known(id) then list[#list + 1] = id end end
+    function M:Place()
+        if not main or InCombatLockdown() then return end
+        local p = self.db.point or defaults.point
+        main:ClearAllPoints()
+        main:SetPoint(p[1], UIParent, p[3] or p[1], p[4] or 0, p[5] or 0)
     end
-    local o = OFFSET[db.direction] or OFFSET.UP
-    local size, gap = db.size - 4, 3
-    local prev = main
-    for i, id in ipairs(list) do
-        local b = SpellButton(i)
-        local name, icon = SpellName(id)
-        b.spellID, b.spellName = id, name
-        b:SetAttribute("spell", name)
-        b:SetAttribute("aioClose", db.close and true or nil)
-        Skin(b, size)
-        b.icon:SetTexture(icon)
-        b:ClearAllPoints()
-        b:SetPoint(o[1], prev, o[2], o[3] * gap, o[4] * gap)
-        b:Show()
-        prev = b
+
+    function M:Layout()
+        if not main then return end
+        if InCombatLockdown() then self.pending = true return end
+        self.pending = nil
+        local db = self.db
+        Skin(main, db.size)
+        local list = List()
+        local o = OFFSET[db.direction] or OFFSET.UP
+        local size, gap = db.size - 4, 3
+        local prev = main
+        for i, id in ipairs(list) do
+            local b = SpellButton(i)
+            local name, icon = SpellName(id)
+            b.spellID, b.spellName = id, name
+            b:SetAttribute("spell", name)
+            b:SetAttribute("aioClose", db.close and true or nil)
+            Skin(b, size)
+            b.icon:SetTexture(icon)
+            b:ClearAllPoints()
+            b:SetPoint(o[1], prev, o[2], o[3] * gap, o[4] * gap)
+            b:Show()
+            prev = b
+        end
+        for i = #list + 1, #buttons do buttons[i]:Hide() end
+        flyout:SetAllPoints(main)
+        ShowLast()
+        UpdateCooldowns()
+        main:SetShown(#list > 0)
     end
-    for i = #list + 1, #buttons do buttons[i]:Hide() end
-    flyout:SetAllPoints(main)
-    ShowLast()
-    UpdateCooldowns()
-    main:SetShown(#list > 0)
-end
 
-function M:OnEnable()
-    if not IsPaladin() then return end
-    if InCombatLockdown() then self.pending = true return end
-    Build()
-    self:Place()
-    self:Layout()
-end
-
-function M:OnDisable()
-    if main and not InCombatLockdown() then main:Hide(); flyout:Hide() end
-end
-
-function M:OnSettingChanged()
-    if not main then return end
-    self:Place()
-    self:Layout()
-end
-
-local function Relayout() if M.enabled and main then M:Layout() end end
-M:On("SPELLS_CHANGED", Relayout)
-M:On("LEARNED_SPELL_IN_TAB", Relayout)
-M:On("SPELL_UPDATE_COOLDOWN", UpdateCooldowns)
-M:On("PLAYER_REGEN_ENABLED", function()
-    if M.pending then
-        if not main then M:OnEnable() else M:Layout() end
+    function M:OnEnable()
+        if not IsPaladin() then return end
+        if InCombatLockdown() then self.pending = true return end
+        Build()
+        self:Place()
+        self:Layout()
     end
-end)
+
+    function M:OnDisable()
+        if main and not InCombatLockdown() then main:Hide(); flyout:Hide() end
+    end
+
+    function M:OnSettingChanged()
+        if not main then return end
+        self:Place()
+        self:Layout()
+    end
+
+    local function Relayout() if M.enabled and main then M:Layout() end end
+    M:On("SPELLS_CHANGED", Relayout)
+    M:On("LEARNED_SPELL_IN_TAB", Relayout)
+    M:On("SPELL_UPDATE_COOLDOWN", UpdateCooldowns)
+    M:On("PLAYER_REGEN_ENABLED", function()
+        if M.pending then
+            if not main then M:OnEnable() else M:Layout() end
+        end
+    end)
+    return M
+end
+
+-- ---------------------------------------------------------------------------
+-- The two menus
+-- ---------------------------------------------------------------------------
+
+NewMenu("blessings", {
+    title = L["Blessing menu"], name = L["Blessings"],
+    short = L["Paladin: all blessings behind one button."],
+    desc  = L["Paladins only. One button opens a list of every blessing you know; a click on one casts it on your target. The button shows the blessing you used last. Hold Alt and drag it to move it."],
+    icon  = 135995,
+    point = { "CENTER", "UIParent", "CENTER", -260, -160 },
+    -- Rank 1 of each; the name casts the highest rank you know.
+    spells = { 20217, 19740, 19742, 1038, 19977, 20911, 1022, 1044, 6940 },
+    greater = { 25898, 25782, 25894, 25895, 25890, 25899 },
+})
+
+NewMenu("seals", {
+    title = L["Seal menu"], name = L["Seals"],
+    short = L["Paladin: all seals behind one button."],
+    desc  = L["Paladins only. One button opens a list of every seal you know; a click on one casts it. The button shows the seal you used last. Hold Alt and drag it to move it."],
+    icon  = 135960,
+    self  = true,
+    point = { "CENTER", "UIParent", "CENTER", -210, -160 },
+    -- Righteousness, Crusader, Command, Justice, Light, Wisdom, Blood, Vengeance, Martyr
+    spells = { 20154, 21082, 20375, 20164, 20165, 20166, 31892, 31801, 348700 },
+})

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.49.0
+- New: Seal menu (Buffs, paladins only) – like the blessing menu, its own button with every seal you know; a click casts it on yourself. Seals the client adds (WoW Forever) are found in your spell book by their name.
+- Blessing menu: also finds blessings in your spell book that are not on its list.
+
 ## 2.48.0
 - New: Blessing menu (Buffs, paladins only). One button opens a list of every blessing you know (Kings, Might, Wisdom, Salvation, Light, Sanctuary, Protection, Freedom, Sacrifice and, if wanted, the greater blessings); a click casts it on your target – on yourself without a friendly target. The button shows the blessing used last, the list shows cooldowns, works in combat and closes after casting (switchable). The list opens up, down, left or right; button size adjustable; Alt + drag moves it.
 
