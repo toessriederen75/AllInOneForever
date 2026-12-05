@@ -30,7 +30,7 @@ if GetLocale() == "deDE" then
     L["Text size"]              = "Textgrösse"
 end
 
-local defaults = { role = "AUTO", groupOnly = false, position = "RIGHT", size = 12 }
+local defaults = { role = "AUTO", groupOnly = false, pos = "LEFT", size = 12 }
 
 local M = AIO:NewModule("threatplates", {
     title    = L["Threat on nameplates"],
@@ -43,8 +43,8 @@ local M = AIO:NewModule("threatplates", {
         { type = "select", key = "role", label = L["Role"], width = 160, values = {
             { value = "AUTO", label = L["Automatic"] }, { value = "TANK", label = L["Tank"] },
             { value = "DPS", label = L["Damage / healer"] } } },
-        { type = "select", key = "position", label = L["Position"], width = 160, values = {
-            { value = "RIGHT", label = L["Right of the bar"] }, { value = "LEFT", label = L["Left of the bar"] },
+        { type = "select", key = "pos", label = L["Position"], width = 160, values = {
+            { value = "LEFT", label = L["Left of the bar"] }, { value = "RIGHT", label = L["Right of the bar"] },
             { value = "TOP", label = L["Above the name"] } } },
         { type = "toggle", key = "groupOnly", label = L["Only in a group"] },
         { type = "slider", key = "size", label = L["Text size"], min = 8, max = 18, step = 1 },
@@ -96,7 +96,7 @@ local function Anchor(h, plate)
     local uf = plate.UnitFrame
     local bar = uf and (uf.healthBar or (uf.HealthBarsContainer and uf.HealthBarsContainer.healthBar))
     local anchor = bar or plate
-    local pos = M.db.position
+    local pos = M.db.pos
     h.text:SetFontObject(Style.Font(M.db.size, "OUTLINE"))
     h.text:ClearAllPoints()
     if pos == "LEFT" then
@@ -105,7 +105,8 @@ local function Anchor(h, plate)
         local name = plate.UnitFrame and plate.UnitFrame.name
         h.text:SetPoint("BOTTOM", name or anchor, "TOP", 0, 2)
     else
-        h.text:SetPoint("LEFT", anchor, "RIGHT", 3, 0)
+        -- Right of the bar sits the level box: past it.
+        h.text:SetPoint("LEFT", anchor, "RIGHT", 30, 0)
     end
 end
 

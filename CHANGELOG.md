@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.50.4
+- Threat on nameplates: the number now stands left of the health bar – on the right the level box covered it, only "%" was left to see. "Right of the bar" places it past the level box.
+
 ## 2.50.3
 - Threat on nameplates: keeps in the saved variables why the last plate showed no number, and what /aio threat saw – to find the cause without copying chat lines.
 
