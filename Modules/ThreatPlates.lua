@@ -109,9 +109,21 @@ local function Anchor(h, plate)
     end
 end
 
+-- Why the last plate showed no number (kept in the saved variables).
+local function Why(reason, unit)
+    if M.db.why ~= reason then
+        M.db.why = reason
+        M.db.whyTime = date("%Y-%m-%d %H:%M:%S")
+    end
+end
+
 local function Update(unit)
     local h, plate = Holder(unit)
-    if not h then return end
+    if not h then
+        local p = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit(unit)
+        Why(p and "plate forbidden" or "no plate", unit)
+        return
+    end
     -- On the newer client some of these answers may be protected values,
     -- which can't be tested: then we go by your own combat state.
     local okShow, show = pcall(function()
@@ -125,8 +137,13 @@ local function Update(unit)
         if ok then tanking, status, pct = a, b, c end
         if not ok or pct == nil then show = false end
     end
-    if not show then h.text:Hide() return end
+    if not show then
+        if okShow and show == false and InCombatLockdown() then Why("not shown: ok=" .. tostring(okShow) .. " pct=" .. tostring(IsSecret(pct) and "secret" or pct), unit) end
+        h.text:Hide()
+        return
+    end
     Anchor(h, plate)
+    Why("shown " .. (IsSecret(pct) and "secret" or tostring(pct)), unit)
     if IsSecret(pct) or IsSecret(status) then
         -- Protected values (newer client): the number only, no colour.
         if not pcall(h.text.SetFormattedText, h.text, "%d%%", pct) then h.text:Hide() return end
@@ -215,9 +232,12 @@ function M:Slash()
     local ok, a, b, c, d = pcall(UnitDetailedThreatSituation, "player", unit)
     local uf = plate and plate.UnitFrame
     local bar = uf and (uf.healthBar or (uf.HealthBarsContainer and uf.HealthBarsContainer.healthBar))
-    self:Print(("threat: enabled=%s plate=%s forbidden=%s unitframe=%s bar=%s attack=%s combat=%s api=%s ok=%s tanking=%s status=%s pct=%s raw=%s shown=%s"):format(
+    self.db.diag = nil
+    local line = ("threat: enabled=%s plate=%s forbidden=%s unitframe=%s bar=%s attack=%s combat=%s api=%s ok=%s tanking=%s status=%s pct=%s raw=%s shown=%s"):format(
         tostring(self.enabled), tostring(plate ~= nil), tostring(forbidden), tostring(uf ~= nil), tostring(bar ~= nil),
         okA and v(attack) or "err", okC and v(combat) or "err", tostring(UnitDetailedThreatSituation ~= nil),
         tostring(ok), v(a), v(b), v(c), v(d),
-        tostring(plate and plate.aioThreat and plate.aioThreat.text:IsShown() or false)))
+        tostring(plate and plate.aioThreat and plate.aioThreat.text:IsShown() or false))
+    self.db.diag = line
+    self:Print(line)
 end

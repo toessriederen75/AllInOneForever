@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.50.3
+- Threat on nameplates: keeps in the saved variables why the last plate showed no number, and what /aio threat saw – to find the cause without copying chat lines.
+
 ## 2.50.2
 - Threat on nameplates: copes with protected answers of the newer client (then it goes by your own combat state). New: /aio threat tells what the module sees on your target, to find out why no number shows.
 - Quest tracker: no "action blocked" in combat any more (a line's height was changed there); a click on an objective in combat no longer opens the map (that broke Blizzard's quest pins).
