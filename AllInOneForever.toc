@@ -31,6 +31,7 @@ Modules\QuestTracker.lua
 Modules\Buffs.lua
 Modules\Consumables.lua
 Modules\WellFed.lua
+Modules\Blessings.lua
 Modules\InfoBar.lua
 Modules\Tooltip.lua
 Modules\Minimap.lua

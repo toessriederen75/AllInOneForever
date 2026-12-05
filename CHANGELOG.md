@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.48.0
+- New: Blessing menu (Buffs, paladins only). One button opens a list of every blessing you know (Kings, Might, Wisdom, Salvation, Light, Sanctuary, Protection, Freedom, Sacrifice and, if wanted, the greater blessings); a click casts it on your target – on yourself without a friendly target. The button shows the blessing used last, the list shows cooldowns, works in combat and closes after casting (switchable). The list opens up, down, left or right; button size adjustable; Alt + drag moves it.
+
 ## 2.47.3
 - Quest tracker: Blizzard's quest tracker is now reliably switched off while ours is on – it is put into a hidden frame, so the game can't show it again (in combat it is made invisible until combat ends). Also caught when the game builds its tracker later. Switching our tracker off brings Blizzard's back.
 
