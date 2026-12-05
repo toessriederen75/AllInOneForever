@@ -1,0 +1,177 @@
+-- AllInOne: threat on the nameplates. Blizzard's nameplates get a small
+-- number with your threat in percent on each enemy you fight, coloured for
+-- your role:
+--   tank: green = you hold it safely, yellow = someone is close, red = lost
+--   damage/healer: green = safe, yellow = getting close, red = you have it
+-- Nothing else of the nameplates is changed.
+--
+-- Cost: an update when the game reports a threat change for a unit, and
+-- twice a second for the shown plates while you are in combat.
+
+local ADDON, ns = ...
+if ns.env then setfenv(1, ns.env) end
+local AIO, L = ns.AIO, ns.L
+local Style = AIO.Style
+
+if GetLocale() == "deDE" then
+    L["Threat on nameplates"]   = "Bedrohung auf Namensplaketten"
+    L["Your threat in percent on every enemy nameplate."] = "Deine Bedrohung in Prozent auf jeder gegnerischen Namensplakette."
+    L["Shows on Blizzard's nameplates how much threat you have on each enemy you fight, in percent, coloured for your role. As a tank: green you hold it safely, yellow someone is close, red you lost it. As damage dealer or healer: green safe, yellow getting close, red you have it."] =
+        "Zeigt auf Blizzards Namensplaketten, wie viel Bedrohung du bei jedem Gegner hast, gegen den du kämpfst, in Prozent und in der Farbe deiner Rolle. Als Tank: grün hältst du ihn sicher, gelb ist jemand nahe dran, rot hast du ihn verloren. Als Schadensverursacher oder Heiler: grün sicher, gelb wird knapp, rot du hast ihn."
+    L["Role"]                   = "Rolle"
+    L["Automatic"]              = "Automatisch"
+    L["Tank"]                   = "Tank"
+    L["Damage / healer"]        = "Schaden / Heiler"
+    L["Only in a group"]        = "Nur in einer Gruppe"
+    L["Position"]               = "Position"
+    L["Left of the bar"]        = "Links vom Balken"
+    L["Right of the bar"]       = "Rechts vom Balken"
+    L["Above the name"]         = "Über dem Namen"
+    L["Text size"]              = "Textgrösse"
+end
+
+local defaults = { role = "AUTO", groupOnly = false, position = "RIGHT", size = 12 }
+
+local M = AIO:NewModule("threatplates", {
+    title    = L["Threat on nameplates"],
+    short    = L["Your threat in percent on every enemy nameplate."],
+    desc     = L["Shows on Blizzard's nameplates how much threat you have on each enemy you fight, in percent, coloured for your role. As a tank: green you hold it safely, yellow someone is close, red you lost it. As damage dealer or healer: green safe, yellow getting close, red you have it."],
+    category = "display",
+    default  = true,
+    defaults = defaults,
+    options  = {
+        { type = "select", key = "role", label = L["Role"], width = 160, values = {
+            { value = "AUTO", label = L["Automatic"] }, { value = "TANK", label = L["Tank"] },
+            { value = "DPS", label = L["Damage / healer"] } } },
+        { type = "select", key = "position", label = L["Position"], width = 160, values = {
+            { value = "RIGHT", label = L["Right of the bar"] }, { value = "LEFT", label = L["Left of the bar"] },
+            { value = "TOP", label = L["Above the name"] } } },
+        { type = "toggle", key = "groupOnly", label = L["Only in a group"] },
+        { type = "slider", key = "size", label = L["Text size"], min = 8, max = 18, step = 1 },
+    },
+})
+
+local IsSecret = _G.issecretvalue or function() return false end
+local GREEN, YELLOW, RED, GREY = { 0.3, 1, 0.3 }, { 1, 0.85, 0.2 }, { 1, 0.25, 0.25 }, { 0.8, 0.8, 0.8 }
+
+local texts = {}     -- nameplate unit -> font string holder
+
+local function IsTank()
+    local role = M.db.role
+    if role == "TANK" then return true elseif role == "DPS" then return false end
+    if UnitGroupRolesAssigned and UnitGroupRolesAssigned("player") == "TANK" then return true end
+    -- Classic clients: the main tank mark of the raid, or a tanking form.
+    if GetPartyAssignment and GetPartyAssignment("MAINTANK", "player") then return true end
+    local _, class = UnitClass("player")
+    if class == "WARRIOR" and GetShapeshiftForm and GetShapeshiftForm() == 2 then return true end
+    if class == "DRUID" and GetShapeshiftForm and GetShapeshiftForm() == 1 then return true end
+    if class == "PALADIN" then
+        local name = GetSpellInfo and GetSpellInfo(25780)   -- Righteous Fury
+        if name and AuraUtil and AuraUtil.FindAuraByName and AuraUtil.FindAuraByName(name, "player", "HELPFUL") then return true end
+    end
+    return false
+end
+
+local function Holder(unit)
+    local h = texts[unit]
+    local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit(unit)
+    if not plate then return end
+    if plate.IsForbidden and plate:IsForbidden() then return end
+    if not plate.aioThreat then
+        local f = CreateFrame("Frame", nil, plate)
+        f:SetSize(1, 1)
+        f.text = f:CreateFontString(nil, "OVERLAY")
+        plate.aioThreat = f
+    end
+    h = plate.aioThreat
+    texts[unit] = h
+    return h, plate
+end
+
+local function Anchor(h, plate)
+    local bar = plate.UnitFrame and plate.UnitFrame.healthBar
+    local anchor = bar or plate
+    local pos = M.db.position
+    h.text:SetFontObject(Style.Font(M.db.size, "OUTLINE"))
+    h.text:ClearAllPoints()
+    if pos == "LEFT" then
+        h.text:SetPoint("RIGHT", anchor, "LEFT", -3, 0)
+    elseif pos == "TOP" then
+        local name = plate.UnitFrame and plate.UnitFrame.name
+        h.text:SetPoint("BOTTOM", name or anchor, "TOP", 0, 2)
+    else
+        h.text:SetPoint("LEFT", anchor, "RIGHT", 3, 0)
+    end
+end
+
+local function Update(unit)
+    local h, plate = Holder(unit)
+    if not h then return end
+    local show = M.enabled and UnitCanAttack("player", unit) and UnitAffectingCombat(unit)
+        and (not M.db.groupOnly or IsInGroup())
+    local tanking, status, pct
+    if show then
+        local ok, a, b, c = pcall(UnitDetailedThreatSituation, "player", unit)
+        if ok then tanking, status, pct = a, b, c end
+        if pct == nil then show = false end
+    end
+    if not show then h.text:Hide() return end
+    Anchor(h, plate)
+    if IsSecret(pct) or IsSecret(status) then
+        -- Protected values (newer client): the number only, no colour.
+        if not pcall(h.text.SetFormattedText, h.text, "%d%%", pct) then h.text:Hide() return end
+        h.text:SetTextColor(GREY[1], GREY[2], GREY[3])
+        h.text:Show()
+        return
+    end
+    h.text:SetFormattedText("%d%%", math.floor(pct + 0.5))
+    local c
+    if IsTank() then
+        c = (status == 3 and GREEN) or (status == 2 and YELLOW) or RED
+    else
+        c = (status == 3 or status == 2) and RED or (pct >= 80 and YELLOW) or GREEN
+    end
+    h.text:SetTextColor(c[1], c[2], c[3])
+    h.text:Show()
+end
+
+local function UpdateAll()
+    for unit in pairs(texts) do Update(unit) end
+end
+
+local ticker
+local function Ticker(on)
+    if on and not ticker and C_Timer and C_Timer.NewTicker then
+        ticker = C_Timer.NewTicker(0.5, UpdateAll)
+    elseif not on and ticker then
+        ticker:Cancel(); ticker = nil
+    end
+end
+
+function M:OnEnable()
+    if C_NamePlate and C_NamePlate.GetNamePlates then
+        for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+            local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+            if unit then Update(unit) end
+        end
+    end
+    Ticker(InCombatLockdown())
+end
+
+function M:OnDisable()
+    Ticker(false)
+    for _, h in pairs(texts) do h.text:Hide() end
+end
+
+function M:OnSettingChanged() UpdateAll() end
+
+M:On("NAME_PLATE_UNIT_ADDED", function(unit) Update(unit) end)
+M:On("NAME_PLATE_UNIT_REMOVED", function(unit)
+    local h = texts[unit]
+    if h then h.text:Hide() end
+    texts[unit] = nil
+end)
+M:On("UNIT_THREAT_LIST_UPDATE", function(unit) if unit and texts[unit] then Update(unit) end end)
+M:On("UNIT_THREAT_SITUATION_UPDATE", function(unit) if unit and texts[unit] then Update(unit) end end)
+M:On("PLAYER_REGEN_DISABLED", function() Ticker(true); UpdateAll() end)
+M:On("PLAYER_REGEN_ENABLED", function() Ticker(false); UpdateAll() end)

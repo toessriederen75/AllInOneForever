@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.50.0
+- New: Threat on nameplates (Display). Blizzard's nameplates get your threat in percent on each enemy you fight, coloured for your role – tank: green holding it safely, yellow someone is close, red lost; damage/healer: green safe, yellow from 80 %, red you have it. Role automatic (assigned role, defensive stance, bear form, Righteous Fury) or set by hand; position right, left or above the name; text size; optionally only in a group.
+
 ## 2.49.0
 - New: Seal menu (Buffs, paladins only) – like the blessing menu, its own button with every seal you know; a click casts it on yourself. Seals the client adds (WoW Forever) are found in your spell book by their name.
 - Blessing menu: also finds blessings in your spell book that are not on its list.

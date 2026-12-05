@@ -34,6 +34,7 @@ Modules\WellFed.lua
 Modules\Blessings.lua
 Modules\InfoBar.lua
 Modules\Tooltip.lua
+Modules\ThreatPlates.lua
 Modules\Minimap.lua
 Modules\ButtonBag.lua
 Modules\Comfort.lua
