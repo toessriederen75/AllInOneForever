@@ -112,13 +112,18 @@ end
 local function Update(unit)
     local h, plate = Holder(unit)
     if not h then return end
-    local show = M.enabled and UnitCanAttack("player", unit) and UnitAffectingCombat(unit)
-        and (not M.db.groupOnly or IsInGroup())
+    -- On the newer client some of these answers may be protected values,
+    -- which can't be tested: then we go by your own combat state.
+    local okShow, show = pcall(function()
+        return M.enabled and UnitCanAttack("player", unit) and UnitAffectingCombat(unit)
+            and (not M.db.groupOnly or IsInGroup())
+    end)
+    if not okShow then show = M.enabled and InCombatLockdown() end
     local tanking, status, pct
     if show then
         local ok, a, b, c = pcall(UnitDetailedThreatSituation, "player", unit)
         if ok then tanking, status, pct = a, b, c end
-        if pct == nil then show = false end
+        if not ok or pct == nil then show = false end
     end
     if not show then h.text:Hide() return end
     Anchor(h, plate)
@@ -190,3 +195,29 @@ M:On("UNIT_THREAT_LIST_UPDATE", ThreatChanged)
 M:On("UNIT_THREAT_SITUATION_UPDATE", ThreatChanged)
 M:On("PLAYER_REGEN_DISABLED", function() Ticker(true); UpdateAll() end)
 M:On("PLAYER_REGEN_ENABLED", function() Ticker(false); UpdateAll() end)
+
+-- ---------------------------------------------------------------------------
+-- /aio threat: what the module sees on your target (to find out why no
+-- number shows up).
+-- ---------------------------------------------------------------------------
+
+M.slash = "threat"
+function M:Slash()
+    local unit = "target"
+    local function v(x)
+        if IsSecret(x) then return "secret" end
+        return tostring(x)
+    end
+    local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit(unit)
+    local forbidden = plate and plate.IsForbidden and plate:IsForbidden()
+    local okA, attack = pcall(UnitCanAttack, "player", unit)
+    local okC, combat = pcall(UnitAffectingCombat, unit)
+    local ok, a, b, c, d = pcall(UnitDetailedThreatSituation, "player", unit)
+    local uf = plate and plate.UnitFrame
+    local bar = uf and (uf.healthBar or (uf.HealthBarsContainer and uf.HealthBarsContainer.healthBar))
+    self:Print(("threat: enabled=%s plate=%s forbidden=%s unitframe=%s bar=%s attack=%s combat=%s api=%s ok=%s tanking=%s status=%s pct=%s raw=%s shown=%s"):format(
+        tostring(self.enabled), tostring(plate ~= nil), tostring(forbidden), tostring(uf ~= nil), tostring(bar ~= nil),
+        okA and v(attack) or "err", okC and v(combat) or "err", tostring(UnitDetailedThreatSituation ~= nil),
+        tostring(ok), v(a), v(b), v(c), v(d),
+        tostring(plate and plate.aioThreat and plate.aioThreat.text:IsShown() or false)))
+end

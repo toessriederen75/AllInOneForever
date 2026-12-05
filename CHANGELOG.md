@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.50.2
+- Threat on nameplates: copes with protected answers of the newer client (then it goes by your own combat state). New: /aio threat tells what the module sees on your target, to find out why no number shows.
+- Quest tracker: no "action blocked" in combat any more (a line's height was changed there); a click on an objective in combat no longer opens the map (that broke Blizzard's quest pins).
+
 ## 2.50.1
 - Threat on nameplates: the percent now shows up – its frame had no place of its own on the nameplate, so the game drew nothing. Also finds the health bar of the newer nameplates, sits above them, and follows threat changes reported for "target" and the like.
 
