@@ -44,5 +44,7 @@ Modules\SpellRanks.lua
 Modules\Gtfo.lua
 Modules\Travel.lua
 Modules\MapData.lua
+MapRevealData.lua
 Modules\MapInfo.lua
+Modules\MapReveal.lua
 Modules\Sparkle.lua

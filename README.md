@@ -35,7 +35,7 @@ Written by Arthur, with contributions from **Zuklar** (faster sorting, reagents 
 - **Leatrix Plus** by Leatrix – ideas for larger Blizzard windows and small automations.
 - **Bagnon** by Jaliborc – the idea of one combined bag window.
 - **Forever AIO** by Jotahemeh – the idea of glittering quest items.
-- **Leatrix Maps** by Leatrix – the idea of travel points on the map, and the positions of the WoW Forever docks.
+- **Leatrix Maps** by Leatrix – the idea of travel points on the map, and the positions of the WoW Forever docks; the map overlay data for revealing the whole map is taken from it.
 
 ## License
 

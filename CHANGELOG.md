@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.54.0 – Reveal the Map
+- **Reveal the whole map** – unexplored parts shown tinted (off by default)
+
 ## 2.53.0 – Elite Portrait
 - **Elite portrait** – frame your own portrait like an elite or rare mob (gold dragon, silver, silver dragon)
 
