@@ -1,8 +1,8 @@
 # Changelog
 
 ## 2.52.1 – Map & Chat Fixes
-- **Map icons stay visible on explored areas** – dungeon entrances, flight masters, zone crossings, boats, zeppelins and their routes now sit above the map's explored-area art (they disappeared once you had explored the area). Thanks to **anthonyrdrgz** for the report and the fix.
-- **Short channel names no longer hide General, Trade & Co.** – channels now show as *[1. Gen]*, *[2. Trade]* (German: *[1. Allg]* …) and the lines appear in the chat tabs again. Clickable web addresses now also work in channels with short names switched off. Thanks to **anthonyrdrgz** for the report and the fix.
+- **Map icons stay visible on explored areas**
+- **Short channel names no longer hide General, Trade & Co.**
 
 ## 2.52.0 – Faster Sorting & Reagents
 Sorting is now a matter of a moment, and reagents find their own way to where they belong. Thanks to **Zuklar** for all three changes!
