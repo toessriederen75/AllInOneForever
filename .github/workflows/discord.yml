@@ -1,0 +1,34 @@
+# Posts the release notes of one version into the Discord channel – only
+# when .github/discord-post.txt is changed (it holds the version to post),
+# so a version is announced after it has been tested and approved.
+# Needs the repository secret DISCORD_WEBHOOK.
+name: Discord announcement
+
+on:
+  push:
+    branches: [main]
+    paths: [".github/discord-post.txt"]
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Post to Discord
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          ADDON: AllInOneForever
+        run: |
+          if [ -z "$DISCORD_WEBHOOK" ]; then echo "No DISCORD_WEBHOOK secret, skipped."; exit 0; fi
+          VERSION="$(head -n1 .github/discord-post.txt | tr -d '[:space:]')"
+          [ -n "$VERSION" ] || { echo "No version in discord-post.txt"; exit 1; }
+          TITLE="$(grep -m1 "^## $VERSION" CHANGELOG.md | sed 's/^## //')"
+          [ -n "$TITLE" ] || { echo "Version $VERSION not in CHANGELOG.md"; exit 1; }
+          awk -v v="$VERSION" '$0 ~ "^## " {p = ($2 == v)} p' CHANGELOG.md | tail -n +2 > notes.md
+          URL="https://github.com/${GITHUB_REPOSITORY}/releases/tag/v$VERSION"
+          ZIP="https://github.com/${GITHUB_REPOSITORY}/releases/download/v$VERSION/$ADDON-$VERSION.zip"
+          jq -n --arg title "$ADDON $TITLE" --arg url "$URL" --arg notes "$(head -c 3500 notes.md)" --arg zip "$ZIP" --arg file "$ADDON-$VERSION.zip" --arg addon "$ADDON" \
+            '{username: "AllInOne", embeds: [{title: $title, url: $url, description: $notes, color: 15258703,
+              fields: [{name: "Download", value: ("[" + $file + "](" + $zip + ")\nWowUp: search for " + $addon + " (WowUp Hub)")}]}]}' > discord.json
+          curl -sS -f -H "Content-Type: application/json" -d @discord.json "$DISCORD_WEBHOOK"
