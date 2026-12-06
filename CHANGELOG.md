@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.51.0 – Threat on Nameplates
+Know at a glance who's holding the mob. Every enemy you fight now shows your threat right on Blizzard's nameplate.
+
+**New**
+- **Threat in percent** on each enemy nameplate, next to the health bar.
+- **Colours that follow your role:**
+  - *Tank:* 🟢 holding it securely · 🟡 someone is catching up · 🔴 lost – time to taunt
+  - *Damage / Healer:* 🟢 safe · 🟡 80 % and above – ease off · 🔴 you pulled aggro
+- **Automatic role detection** from your group role, Defensive Stance, Bear Form or Righteous Fury – or set it by hand.
+- **Options:** position (left of the bar, right of it or above the name), text size, and *only in a group*.
+- **Colour test:** `/aio threat test` shows all six colours on the nameplates around you.
+
+**Fixes**
+- The number no longer hides behind the level badge.
+- Works with the newer nameplate layout of WoW Forever.
+- Handles values the client protects in combat, without errors.
+- Blessing and seal menus and the quest tracker no longer throw errors when cooldowns are protected in combat.
+
+**How to use:** *Options → Display → Threat on nameplates*
+
 ## 2.50.7
 - Threat on nameplates: `/aio threat test` shows all six threat colours on the nameplates around you, one after another.
 
