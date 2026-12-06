@@ -337,7 +337,21 @@ StaticPopupDialogs["ALLINONE_BUY_BANKSLOT"] = {
     hideOnEscape = true,
 }
 
+-- Deposit button in the header of the bank: the game's own "deposit all
+-- reagents", from the bags into the bank (clients with bank tabs only).
+local depositButton = CB and CB.AutoDepositItemsIntoBank and {
+    glyph = "deposit", tip = L["Put all reagents from your bags into the bank"],
+    click = function(w)
+        if not BankLive(w) then
+            AIO:Print(L["The bank must be open to deposit reagents."])
+            return
+        end
+        CB.AutoDepositItemsIntoBank(CHAR_BANK)
+    end,
+} or nil
+
 local bank = {
+    headerButtons = { depositButton },
     Owners = CharacterMenu,
     IsLive = BankLive,
     CanSort = BankLive,

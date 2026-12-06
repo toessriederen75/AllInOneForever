@@ -57,6 +57,8 @@ if GetLocale() == "deDE" then
     L["Buy bank tab"] = "Bank-Tab kaufen"
     L["Opens Blizzard's bank window next to this one; buy the tab there. It goes away again by itself."] = "Öffnet daneben Blizzards Bankfenster; dort den Tab kaufen. Es verschwindet danach von selbst."
     L["Bank bag slot: drop a bag here"] = "Bankfach: hier eine Tasche hineinlegen"
+    L["Put all reagents from your bags into the bank"] = "Alle Reagenzien aus den Taschen in die Bank legen"
+    L["The bank must be open to deposit reagents."] = "Zum Einlagern muss die Bank offen sein."
     L["No data for this guild yet. Open the guild bank once."] =
         "Noch keine Daten für diese Gilde. Öffne die Gildenbank einmal."
     L["No bank data yet. Visit a banker once with this character."] =
