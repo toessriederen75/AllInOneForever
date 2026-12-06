@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.54.2
+- **Elite portrait: classic gold and silver dragon only**
+
 ## 2.54.1
 - **Elite portrait sits right on the player frame**
 - **New styles: boss with wings, classic dragons**
