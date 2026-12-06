@@ -4,7 +4,9 @@
 -- sends every move that shares no slot with another one to the game at once,
 -- then waits until the game has unlocked the slots again. Bags that only
 -- take one kind of item (quiver, soul bag, herb bag, ...) are sorted on
--- their own, and nothing is moved between them and normal bags.
+-- their own, and nothing is moved between them and normal bags, with one
+-- exception: reagents lying in the normal bags are put into the reagent bag
+-- before the sorting starts (setting sortReagents).
 
 local ADDON, ns = ...
 if ns.env then setfenv(1, ns.env) end
@@ -44,13 +46,15 @@ local function Describe(info)
     local link = info and info.hyperlink
     if not link then return nil end
     local id, class, subClass = AIO.ItemInstant(link)
-    local name, _, _, level, _, _, _, maxStack = AIO.ItemInfo(link)
+    -- The 17th value says whether the game takes the item as a crafting
+    -- reagent: that is what goes into the reagent bag.
+    local name, _, _, level, _, _, _, maxStack, _, _, _, _, _, _, _, _, reagent = AIO.ItemInfo(link)
     return {
         link = link, id = id or info.itemID, count = info.stackCount or 1,
         quality = info.quality or 1,
         class = class or 99, sub = subClass or 0,
         level = level or 0, name = name or AIO.LinkName(link) or "",
-        max = maxStack or 1,
+        max = maxStack or 1, reagent = reagent and true or false,
     }
 end
 
@@ -87,7 +91,7 @@ local function Groups(bags)
         if n > 0 then
             local target = normal
             if AIO.BagFamily(bag) ~= 0 then
-                target = {}
+                target = { reagent = bag == AIO.REAGENTBAG }
                 groups[#groups + 1] = target
             end
             for slot = 1, n do
@@ -102,8 +106,8 @@ end
 --- What one group can move in this pass: a list { from, to, from, to, ... }
 --- of slot tables in which no slot comes up twice, so all of it can go to
 --- the game at once. nil when the group is in order, "wait" while a slot is
---- still locked.
-local function Plan(group)
+--- still locked. `mergeOnly`: only bring partial stacks together.
+local function Plan(group, mergeOnly)
     local n = #group
     -- Locks first: while the last pass is under way nothing else is read.
     local items = {}
@@ -130,6 +134,7 @@ local function Plan(group)
         end
     end
     if moves[1] then return moves end
+    if mergeOnly then return nil end
 
     -- Order. Normally from the first slot on; "from the bottom" puts the
     -- same order into the last slots, so the free space stays at the top.
@@ -173,6 +178,59 @@ local function Plan(group)
     return moves[1] and moves or nil
 end
 
+--- Reagents out of the normal bags into the reagent bag: onto a stack of the
+--- same item that has room, else into a free slot. Answers like Plan. An
+--- item the game left where it was is noted in sorter.refused and not tried
+--- again in this sort.
+local function Stow(sorter)
+    local normal, bag = sorter.groups[1], sorter.stow
+    local free, partial = {}, {}
+    for i = 1, #bag do
+        local info = AIO.SlotInfo(bag[i].bag, bag[i].slot)
+        if info and info.isLocked then return "wait" end
+        local it = Describe(info)
+        if not it then
+            free[#free + 1] = bag[i]
+        elseif it.max > 1 and it.count < it.max then
+            local list = partial[it.link]
+            if not list then list = {}; partial[it.link] = list end
+            list[#list + 1] = bag[i]
+        end
+    end
+    local items = {}
+    for i = 1, #normal do
+        local info = AIO.SlotInfo(normal[i].bag, normal[i].slot)
+        if info and info.isLocked then return "wait" end
+        items[i] = Describe(info)
+    end
+
+    local refused, tried = sorter.refused, sorter.tried
+    for i, was in pairs(tried) do
+        local it = items[i]
+        if it and it.id == was.id and it.count == was.count then refused[it.id] = true end
+        tried[i] = nil
+    end
+
+    local moves, nextFree = {}, 1
+    for i = 1, #normal do
+        local it = items[i]
+        if it and it.reagent and not refused[it.id] then
+            local stacks = it.count < it.max and partial[it.link]
+            local to = stacks and table.remove(stacks)
+            if not to then
+                to = free[nextFree]
+                if to then nextFree = nextFree + 1 end
+            end
+            if to then
+                moves[#moves + 1] = normal[i]
+                moves[#moves + 1] = to
+                tried[i] = it
+            end
+        end
+    end
+    return moves[1] and moves or nil
+end
+
 local function Stop(reason)
     Sorter:Hide()
     Sorter.groups = nil
@@ -198,10 +256,31 @@ Sorter:SetScript("OnUpdate", function(self, elapsed)
     end
     self.cursorTime = 0
 
+    -- With reagents to put away the stacks are merged first (that makes
+    -- room in the reagent bag), then the reagents go over, then everything
+    -- is put in order.
+    local merging = self.stow and not self.merged
+    if self.stow and self.merged then
+        local moves = Stow(self)
+        if moves == "wait" then return end
+        if moves then
+            for i = 1, #moves, 2 do
+                local from, to = moves[i], moves[i + 1]
+                AIO.PickupSlot(from.bag, from.slot)
+                AIO.PickupSlot(to.bag, to.slot)
+                -- Not taken: Stow sees it lying where it was and leaves it be.
+                if GetCursorInfo() then ClearCursor() end
+            end
+            self.moves = self.moves + #moves / 2
+            return
+        end
+        self.stow = nil
+    end
+
     local busy = false
     for _, group in ipairs(self.groups) do
         if not group.done then
-            local moves = Plan(group)
+            local moves = Plan(group, merging)
             if moves == "wait" then
                 busy = true
             elseif moves then
@@ -214,12 +293,13 @@ Sorter:SetScript("OnUpdate", function(self, elapsed)
                     if GetCursorInfo() then ClearCursor(); return Stop(L["item on the cursor"]) end
                 end
                 self.moves = self.moves + #moves / 2
-            else
+            elseif not merging then
                 group.done = true
             end
         end
     end
-    if not busy then Stop() end
+    if busy then return end
+    if merging then self.merged = true else Stop() end
 end)
 
 function AIO:IsSorting() return Sorter:IsShown() end
@@ -245,6 +325,12 @@ function AIO:Sort(kind)
     ClearCursor()
     questFirst = self.settings.questFirst
     Sorter.groups = Groups(bags)
+    Sorter.stow, Sorter.merged, Sorter.refused, Sorter.tried = nil, nil, {}, {}
+    if self.settings.sortReagents then
+        for _, group in ipairs(Sorter.groups) do
+            if group.reagent then Sorter.stow = group end
+        end
+    end
     Sorter.started = GetTime()
     Sorter.moves = 0
     Sorter.wait = 0

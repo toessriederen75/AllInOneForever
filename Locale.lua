@@ -94,6 +94,9 @@ if GetLocale() == "deDE" then
     L["Locked slots: %d"]     = "Gesperrte Plätze: %d"
     L["Free all"]             = "Alle freigeben"
     L["Sorting always puts quest items at the very top."] = "Das Sortieren stellt Questgegenstände immer ganz nach oben."
+    L["Reagents into the reagent bag"] = "Reagenzien in die Reagenzientasche"
+    L["Sorting first puts the reagents from your bags into the reagent bag, as far as there is room."] =
+        "Das Sortieren legt zuerst die Reagenzien aus deinen Taschen in die Reagenzientasche, soweit dort Platz ist."
     L["Sorting fills the last slots first, so the free slots stay at the top."] =
         "Das Sortieren füllt zuerst die hintersten Plätze, die freien Plätze bleiben oben."
     L["Lock window positions"]= "Fensterpositionen sperren"
