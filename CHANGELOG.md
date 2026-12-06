@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.53.0 – Elite Portrait
+- **Elite portrait** – frame your own portrait like an elite or rare mob (gold dragon, silver, silver dragon)
+
 ## 2.52.1 – Map & Chat Fixes
 - **Map icons stay visible on explored areas**
 - **Short channel names no longer hide General, Trade & Co.**
