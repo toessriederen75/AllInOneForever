@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.50.7
+- Threat on nameplates: `/aio threat test` shows all six threat colours on the nameplates around you, one after another.
+
 ## 2.50.6
 - New versions are now also announced in Discord, with these notes and a download link for installing by hand.
 

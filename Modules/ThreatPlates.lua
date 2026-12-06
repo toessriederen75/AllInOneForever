@@ -119,6 +119,7 @@ local function Why(reason, unit)
 end
 
 local function Update(unit)
+    if M.testing then return end
     local h, plate = Holder(unit)
     if not h then
         local p = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit(unit)
@@ -219,8 +220,51 @@ M:On("PLAYER_REGEN_ENABLED", function() Ticker(false); UpdateAll() end)
 -- number shows up).
 -- ---------------------------------------------------------------------------
 
+-- /aio threat test: every nameplate on screen shows the six colours one
+-- after another (two seconds each), with a line in the chat saying which.
+local TEST = {
+    { "35%",  GREEN,  "Damage/healer: safe" },
+    { "85%",  YELLOW, "Damage/healer: 80 % and above – careful" },
+    { "100%", RED,    "Damage/healer: you have aggro" },
+    { "100%", GREEN,  "Tank: holding it securely" },
+    { "100%", YELLOW, "Tank: someone is catching up" },
+    { "70%",  RED,    "Tank: lost it" },
+}
+
+function M:Test()
+    if self.testing then return end
+    local plates = {}
+    if C_NamePlate and C_NamePlate.GetNamePlates then
+        for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+            local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+            local h = unit and Holder(unit)
+            if h then plates[#plates + 1] = { h, plate } end
+        end
+    end
+    if #plates == 0 then self:Print("threat test: no nameplates on screen – stand near some enemies.") return end
+    self.testing = true
+    for i, t in ipairs(TEST) do
+        C_Timer.After((i - 1) * 2, function()
+            for _, p in ipairs(plates) do
+                Anchor(p[1], p[2])
+                p[1].text:SetText(t[1])
+                p[1].text:SetTextColor(t[2][1], t[2][2], t[2][3])
+                p[1].text:Show()
+            end
+            M:Print(("threat test %d/%d: %s %s"):format(i, #TEST, t[1], t[3]))
+        end)
+    end
+    C_Timer.After(#TEST * 2, function()
+        M.testing = nil
+        for _, p in ipairs(plates) do p[1].text:Hide() end
+        UpdateAll()
+        M:Print("threat test: done.")
+    end)
+end
+
 M.slash = "threat"
-function M:Slash()
+function M:Slash(rest)
+    if rest and rest:lower():match("^test") then return self:Test() end
     local unit = "target"
     local function v(x)
         if IsSecret(x) then return "secret" end
