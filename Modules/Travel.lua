@@ -292,7 +292,12 @@ function M:Refresh()
     if not layer then
         layer = CreateFrame("Frame", nil, canvas)
         layer:SetAllPoints(canvas)
-        layer:SetFrameLevel(canvas:GetFrameLevel() + 30)
+    end
+    -- Above the map's art and explored areas (they hid boats and routes).
+    local top = AIO.MapLayerLevel(canvas)
+    if layer:GetFrameLevel() ~= top then
+        layer:SetFrameLevel(top)
+        for _, p in ipairs(pins) do p:SetFrameLevel(top + 2) end
     end
     local wm = _G.WorldMapFrame
     local mapID = self.enabled and wm and wm:IsShown() and wm.GetMapID and wm:GetMapID()

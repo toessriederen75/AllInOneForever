@@ -1054,3 +1054,19 @@ SlashCmdList.ALLINONE = function(msg)
         end
     end
 end
+
+--- Frame level for our own map layers: just above the map's art and
+--- explored areas (the level of its zone highlight), below Blizzard's own
+--- icons. Without that level, high above the canvas.
+function AIO.MapLayerLevel(canvas)
+    local wm = _G.WorldMapFrame
+    local get = wm and wm.GetPinFrameLevelsManager
+    if type(get) == "function" then
+        local ok, levels = pcall(get, wm)
+        if ok and type(levels) == "table" and type(levels.GetValidFrameLevel) == "function" then
+            local found, level = pcall(levels.GetValidFrameLevel, levels, "PIN_FRAME_LEVEL_MAP_HIGHLIGHT")
+            if found and type(level) == "number" and level > 0 then return level end
+        end
+    end
+    return math.min((canvas:GetFrameLevel() or 0) + 2000, 9000)
+end

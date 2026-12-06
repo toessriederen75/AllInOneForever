@@ -274,10 +274,9 @@ function M:Refresh()
         layer = CreateFrame("Frame", nil, canvas)
         layer:SetAllPoints(canvas)
     end
-    -- Above every pin of Blizzard's: a learnt flight point gets Blizzard's
-    -- own taxi pin on the same spot, which hid ours (and its frame levels
-    -- climb as the map adds pins). Checked again on every refresh.
-    local top = math.min((canvas:GetFrameLevel() or 0) + 2000, 9000)
+    -- Above the map's art and explored areas, which hid our icons once an
+    -- area was explored. Checked again on every refresh.
+    local top = AIO.MapLayerLevel(canvas)
     if layer:GetFrameLevel() ~= top then
         layer:SetFrameLevel(top)
         for _, p in ipairs(pins) do p:SetFrameLevel(top + 2) end

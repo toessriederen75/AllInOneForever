@@ -28,7 +28,7 @@ Slash commands: `/aio` (bags), `/aio options`, `/aio info`, `/aio map`.
 
 ## Credits
 
-Written by Arthur, with contributions from **Zuklar** (faster sorting, reagents into the reagent bag, deposit-reagents button). All code, pictures and sounds were made for this addon. Ideas came from these addons – thank you to their authors:
+Written by Arthur, with contributions from **Zuklar** (faster sorting, reagents into the reagent bag, deposit-reagents button) and bug reports with fixes from **anthonyrdrgz** (map icons, short channel names). All code, pictures and sounds were made for this addon. Ideas came from these addons – thank you to their authors:
 
 - **GTFO** by Zensunim – the idea of an alarm when you stand in something.
 - **Nova Spell Rank Checker** by Venomisto – the idea of checking spell ranks on the bars.
