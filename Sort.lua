@@ -1,9 +1,10 @@
 -- AllInOne: sorting the bags and the bank.
 --
--- One move at a time: merge partial stacks first, then put every item in its
--- place, waiting after each move until the game has unlocked the slots. Bags
--- that only take one kind of item (quiver, soul bag, herb bag, ...) are
--- sorted on their own, and nothing is moved between them and normal bags.
+-- Merge partial stacks first, then put every item in its place. Each pass
+-- sends every move that shares no slot with another one to the game at once,
+-- then waits until the game has unlocked the slots again. Bags that only
+-- take one kind of item (quiver, soul bag, herb bag, ...) are sorted on
+-- their own, and nothing is moved between them and normal bags.
 
 local ADDON, ns = ...
 if ns.env then setfenv(1, ns.env) end
@@ -39,15 +40,14 @@ local CLASS_ORDER = {
 }
 local FIRST = { [6948] = true }   -- Hearthstone always first
 
-local function Describe(bag, slot)
-    local info = AIO.SlotInfo(bag, slot)
-    if not info or not info.hyperlink then return nil end
-    local link = info.hyperlink
+local function Describe(info)
+    local link = info and info.hyperlink
+    if not link then return nil end
     local id, class, subClass = AIO.ItemInstant(link)
     local name, _, _, level, _, _, _, maxStack = AIO.ItemInfo(link)
     return {
         link = link, id = id or info.itemID, count = info.stackCount or 1,
-        quality = info.quality or 1, locked = info.isLocked,
+        quality = info.quality or 1,
         class = class or 99, sub = subClass or 0,
         level = level or 0, name = name or AIO.LinkName(link) or "",
         max = maxStack or 1,
@@ -99,55 +99,78 @@ local function Groups(bags)
     return groups
 end
 
---- The next move for one group, or nil when it is in order.
---- Returns from, to (slot tables), or "wait" when something is locked.
-local function NextMove(group)
+--- What one group can move in this pass: a list { from, to, from, to, ... }
+--- of slot tables in which no slot comes up twice, so all of it can go to
+--- the game at once. nil when the group is in order, "wait" while a slot is
+--- still locked.
+local function Plan(group)
+    local n = #group
+    -- Locks first: while the last pass is under way nothing else is read.
     local items = {}
-    for i, pos in ipairs(group) do
-        local item = Describe(pos.bag, pos.slot)
-        if item and item.locked then return "wait" end
-        items[i] = item
+    for i = 1, n do
+        local info = AIO.SlotInfo(group[i].bag, group[i].slot)
+        if info and info.isLocked then return "wait" end
+        items[i] = info
     end
+    for i = 1, n do items[i] = Describe(items[i]) end
 
-    -- Merge: two partial stacks of the same item become one.
-    local partial = {}
-    for i = 1, #group do
+    -- Merge: partial stacks of the same item become one, two by two.
+    local moves, partial = {}, {}
+    for i = 1, n do
         local it = items[i]
         if it and it.max > 1 and it.count < it.max then
             local first = partial[it.link]
-            if first then return group[i], group[first] end
-            partial[it.link] = i
+            if first then
+                moves[#moves + 1] = group[i]
+                moves[#moves + 1] = group[first]
+                partial[it.link] = nil
+            else
+                partial[it.link] = i
+            end
         end
     end
+    if moves[1] then return moves end
 
     -- Order. Normally from the first slot on; "from the bottom" puts the
     -- same order into the last slots, so the free space stays at the top.
     local sorted = {}
-    for i = 1, #group do
+    for i = 1, n do
         if items[i] then sorted[#sorted + 1] = items[i] end
     end
     table.sort(sorted, Before)
-    local offset = AIO.settings.sortBottom and (#group - #sorted) or 0
+    local offset = AIO.settings.sortBottom and (n - #sorted) or 0
+
+    -- The items that lie in a wrong slot, by what they are: each slot that
+    -- wants such an item takes one of them.
+    local misplaced = {}
+    for i = 1, n do
+        local it = items[i]
+        if it and not Same(it, sorted[i - offset]) then
+            local key = it.link .. "#" .. it.count
+            local list = misplaced[key]
+            if not list then list = {}; misplaced[key] = list end
+            list[#list + 1] = i
+        end
+    end
+    local used = {}
     for k = 1, #sorted do
         local p = offset + k
         local want = sorted[k]
-        if not Same(items[p], want) then
-            -- Prefer an item that is not already in its own right place.
-            local fallback
-            for q = 1, #group do
-                if q ~= p and Same(items[q], want) then
-                    local done = q > offset and q < p
-                    if not done then
-                        local wantedThere = q > offset and sorted[q - offset]
-                        if not Same(items[q], wantedThere) then return group[q], group[p] end
-                        fallback = fallback or q
-                    end
+        if not used[p] and not Same(items[p], want) then
+            local list = misplaced[want.link .. "#" .. want.count]
+            for j = list and #list or 0, 1, -1 do
+                local q = list[j]
+                if not used[q] then
+                    table.remove(list, j)
+                    used[p], used[q] = true, true
+                    moves[#moves + 1] = group[q]
+                    moves[#moves + 1] = group[p]
+                    break
                 end
             end
-            if fallback then return group[fallback], group[p] end
         end
     end
-    return nil
+    return moves[1] and moves or nil
 end
 
 local function Stop(reason)
@@ -175,17 +198,28 @@ Sorter:SetScript("OnUpdate", function(self, elapsed)
     end
     self.cursorTime = 0
 
+    local busy = false
     for _, group in ipairs(self.groups) do
-        local from, to = NextMove(group)
-        if from == "wait" then return end
-        if from then
-            AIO.PickupSlot(from.bag, from.slot)
-            AIO.PickupSlot(to.bag, to.slot)
-            self.moves = self.moves + 1
-            return
+        if not group.done then
+            local moves = Plan(group)
+            if moves == "wait" then
+                busy = true
+            elseif moves then
+                busy = true
+                for i = 1, #moves, 2 do
+                    local from, to = moves[i], moves[i + 1]
+                    AIO.PickupSlot(from.bag, from.slot)
+                    AIO.PickupSlot(to.bag, to.slot)
+                    -- Still on the cursor: the game did not take the move.
+                    if GetCursorInfo() then ClearCursor(); return Stop(L["item on the cursor"]) end
+                end
+                self.moves = self.moves + #moves / 2
+            else
+                group.done = true
+            end
         end
     end
-    Stop()
+    if not busy then Stop() end
 end)
 
 function AIO:IsSorting() return Sorter:IsShown() end
