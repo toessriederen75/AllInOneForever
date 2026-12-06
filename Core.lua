@@ -329,6 +329,9 @@ AIO.sections = {
       intro = "" },
     { key = "gtfo",    label = L["Danger alarm"], icon = "Interface\\Icons\\Spell_Fire_Fire", noOverview = true,
       intro = "" },
+    -- One tab per class for what only that class needs; shown to that class.
+    { key = "paladin", label = L["Paladin"], icon = "Interface\\Icons\\Spell_Holy_SealOfMight", noOverview = true,
+      intro = "", class = "PALADIN" },
 }
 
 -- The helpers-only build has no other tabs.
@@ -360,7 +363,22 @@ AIO.categories = {
     { key = "maps",       section = "maps",    label = L["Maps"],      hideHeader = true },
     { key = "castbar",    section = "castbar", label = L["Cast bar"],  hideHeader = true },
     { key = "gtfo",       section = "gtfo",    label = L["Danger alarm"],         hideHeader = true },
+    { key = "paladin",    section = "paladin", label = L["Paladin"],     hideHeader = true },
 }
+
+-- Class tabs only for that class.
+do
+    local _, class = UnitClass("player")
+    for i = #AIO.sections, 1, -1 do
+        local sec = AIO.sections[i]
+        if sec.class and sec.class ~= class then
+            table.remove(AIO.sections, i)
+            for j = #AIO.categories, 1, -1 do
+                if AIO.categories[j].section == sec.key then table.remove(AIO.categories, j) end
+            end
+        end
+    end
+end
 
 function AIO:SectionOf(key)
     local sec = key and key:match("^__overview:(.+)$")

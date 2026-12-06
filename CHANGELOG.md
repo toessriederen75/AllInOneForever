@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.55.0
+- **New options tab "Paladin" with the blessing and seal menus (paladins only)**
+
 ## 2.54.2
 - **Elite portrait: classic gold and silver dragon only**
 

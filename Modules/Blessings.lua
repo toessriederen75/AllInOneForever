@@ -168,7 +168,7 @@ local function NewMenu(key, spec)
 
     local M = AIO:NewModule(key, {
         title = spec.title, short = spec.short, desc = spec.desc,
-        category = "buffs", default = true, defaults = defaults, options = options,
+        category = "paladin", default = true, defaults = defaults, options = options,
     })
 
     local main, flyout

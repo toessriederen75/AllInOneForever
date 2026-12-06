@@ -7,6 +7,7 @@ local L = setmetatable({}, { __index = function(_, key) return key end })
 ns.L = L
 
 if GetLocale() == "deDE" then
+    L["Paladin"] = "Paladin"
     L["Bags"]                 = "Taschen"
     L["Bank"]                 = "Bank"
     L["Guild Bank"]           = "Gildenbank"
