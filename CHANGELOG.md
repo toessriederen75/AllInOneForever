@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.50.6
+- New versions are now also announced in Discord, with these notes and a download link for installing by hand.
+
 ## 2.50.5
 - Blessing and seal menu, quest tracker: no more errors in combat about a "secret number value" – on the newer client cooldown times can be protected; they now go to the cooldown spiral unchecked.
 
