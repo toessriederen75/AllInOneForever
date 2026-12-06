@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.52.0 – Faster Sorting & Reagents
+Sorting is now a matter of a moment, and reagents find their own way to where they belong. Thanks to **Zuklar** for all three changes!
+
+**New**
+- **Much faster sorting** – bags and bank are sorted about 15× faster: every move that doesn't get in the way of another one is sent at once. Same order as before; locked slots, *sort from the bottom* and *quest items first* work as usual.
+- **Reagents into the reagent bag** – sorting first moves the reagents from your normal bags into the reagent bag, as far as there is room, then sorts as usual. Switch: *Options → Bags → Arrangement & sorting → Reagents into the reagent bag* (on).
+- **Deposit reagents** – a new button in the bank's header puts all reagents from your bags into the bank with one click.
+
+**Fixes**
+- A move the game refuses now stops the sort right away with a message, instead of waiting two seconds.
+
 ## 2.51.0 – Threat on Nameplates
 Know at a glance who's holding the mob. Every enemy you fight now shows your threat right on Blizzard's nameplate.
 
