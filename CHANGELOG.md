@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.57.3
+- **DoT preview: counts the ticks that really land**
+
 ## 2.57.2
 - **DoT preview: grey bar shrinks again with the damage still to come**
 

@@ -233,6 +233,15 @@ local function Collect(unit)
         end
     end
     Diag("auras", ("readable, %d DoT(s) understood"):format(#fresh))
+    -- Keep what your casts put there, unless the aura of that spell was read.
+    local now = GetTime()
+    for _, d in ipairs(dots[unit] or {}) do
+        if d.cast and d.expires > now then
+            local seen
+            for _, f in ipairs(fresh) do if f.spell == d.spell then seen = true end end
+            if not seen then fresh[#fresh + 1] = d end
+        end
+    end
     dots[unit] = fresh
 end
 
@@ -262,7 +271,8 @@ local function Cast(spellID)
     for i = #list, 1, -1 do
         if list[i].spell == spellID then table.remove(list, i) end
     end
-    list[#list + 1] = { p = p, expires = GetTime() + p.duration, duration = p.duration, spell = spellID }
+    list[#list + 1] = { p = p, expires = GetTime() + p.duration, duration = p.duration, spell = spellID,
+        cast = GetTime(), hits = {} }
     Diag("cast", spellID .. " on " .. unit .. ": " .. (p.total or p.amount) .. " over " .. p.duration .. " s")
     return unit
 end
@@ -278,20 +288,24 @@ local function Remaining(unit, full)
         if left > 0 then
             local p = d.p
             local dur = d.duration or p.duration
-            if full and dur and dur > 0 then
-                if p.amount then
-                    sum = sum + p.amount * max(1, floor(dur / p.interval + 0.05))
-                else
-                    sum = sum + p.total * min(1, dur / (p.duration or dur))
-                end
-            elseif p.amount then
-                sum = sum + p.amount * ceil(left / p.interval - 0.05)
+            -- Damage and time between two ticks. A description only gives
+            -- the total: most DoTs tick every 3 seconds, some every 2.
+            local per, every = p.amount, p.interval
+            if not per and dur and dur > 0 then
+                every = (dur % 3 == 0 and 3) or (dur % 2 == 0 and 2) or dur
+                per = p.total / (dur / every)
+            end
+            if per then
+                -- The tick due right when the DoT runs out doesn't land:
+                -- it is not counted.
+                local ticks = full and floor(dur / every + 0.05) or ceil(left / every - 0.05)
+                sum = sum + per * max(0, ticks - 1)
             elseif p.total then
                 sum = sum + p.total * min(1, left / (p.duration or left))
             end
         end
     end
-    return floor(sum)
+    return floor(sum + 0.5)
 end
 
 -- ---------------------------------------------------------------------------
@@ -500,7 +514,18 @@ M:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
     local u = Cast(spellID)
     if u then Update(u); Ticker(true) end
 end)
-M:On("UNIT_HEALTH", function(unit) if units[unit] then Update(unit) end end)
+M:On("UNIT_HEALTH", function(unit)
+    if not units[unit] then return end
+    -- Note when the health changes after one of your casts (the ticks).
+    for _, d in ipairs(dots[unit] or {}) do
+        local hits = d.hits
+        if hits and #hits < 12 then
+            hits[#hits + 1] = ("%.1f"):format(GetTime() - d.cast)
+            Diag("ticks", d.spell .. " (" .. d.duration .. " s): " .. table.concat(hits, " "))
+        end
+    end
+    Update(unit)
+end)
 M:On("UNIT_MAXHEALTH", function(unit) if units[unit] then Update(unit) end end)
 M:On("PLAYER_REGEN_DISABLED", function() Ticker(true) end)
 M:On("PLAYER_REGEN_ENABLED", function()
