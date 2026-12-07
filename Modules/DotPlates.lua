@@ -160,7 +160,8 @@ local function FromSpell(spellID)
             local ok, t = pcall(GetSpellDescription, spellID)
             if ok then text = t end
         end
-        if type(text) ~= "string" or IsSecret(text) or text == "" then return end   -- not loaded yet
+        if IsSecret(text) then Diag("spell", spellID .. ": description hidden") return end
+        if type(text) ~= "string" or text == "" then return end   -- not loaded yet
         r = ParseText(text) or false
         -- A DoT from a cast needs its duration as well.
         if r and r.amount and not r.duration then
@@ -168,7 +169,9 @@ local function FromSpell(spellID)
             r.duration = over and tonumber((over:gsub(",", ".")))
         end
         spells[spellID] = r
-        if not r then Diag("spell", spellID .. ": " .. text:sub(1, 120)) end
+        if not r and (text:find("damage") or text:find("[Ss]chaden")) then
+            Diag("spell", spellID .. ": " .. text:sub(1, 120))
+        end
     end
     return r or nil
 end
@@ -203,7 +206,7 @@ local function Collect(unit)
     local fresh = {}
     for i = 1, 40 do
         local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, unit, i, "HARMFUL|PLAYER")
-        if not ok then Diag("auras", "hidden (error)") return end
+        if not ok then Diag("auras", "hidden: " .. tostring(aura):sub(-80)) return end
         if not aura then break end
         local id, expires = aura.auraInstanceID, aura.expirationTime
         if IsSecret(id) or IsSecret(expires) then Diag("auras", "hidden (protected)") return end
@@ -226,19 +229,31 @@ end
 -- Your casts: a DoT cast on your target goes on the target's nameplate at
 -- once, with the duration from the spell's description. Works also while
 -- the game hides the auras.
+-- The nameplate unit ("nameplate3") of your target.
+local function TargetUnit()
+    local GetPlate = C_NamePlate and C_NamePlate.GetNamePlateForUnit
+    local plate = GetPlate and GetPlate("target")
+    if not plate then return nil, "target has no nameplate" end
+    for u in pairs(units) do
+        if GetPlate(u) == plate then return u end
+    end
+    return nil, "target plate not in list"
+end
+
 local function Cast(spellID)
+    if IsSecret(spellID) then Diag("cast", "spell id hidden") return end
     local p = FromSpell(spellID)
-    if not p or not p.duration then return end
-    local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit("target")
-    local unit = plate and plate.namePlateUnitToken
-    if not unit or IsSecret(unit) or not units[unit] then return end
+    if not p then return end
+    if not p.duration then Diag("cast", spellID .. ": no duration") return end
+    local unit, why = TargetUnit()
+    if not unit then Diag("cast", spellID .. ": " .. why) return end
     local list = dots[unit] or {}
     dots[unit] = list
     for i = #list, 1, -1 do
         if list[i].spell == spellID then table.remove(list, i) end
     end
     list[#list + 1] = { p = p, expires = GetTime() + p.duration, spell = spellID }
-    Diag("cast", spellID)
+    Diag("cast", spellID .. " on " .. unit .. ": " .. (p.total or p.amount) .. " over " .. p.duration .. " s")
     return unit
 end
 
@@ -290,7 +305,8 @@ end
 
 local function Overlay(unit)
     local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit(unit)
-    if not plate or (plate.IsForbidden and plate:IsForbidden()) then return end
+    if not plate then Diag("update", "no plate for " .. unit) return end
+    if plate.IsForbidden and plate:IsForbidden() then Diag("update", "plate forbidden") return end
     local o = plate.aioDot
     if not o then
         if plate.aioDotNone then return end
@@ -362,12 +378,12 @@ local function Update(unit)
     if not o then return end
     local okH, h = pcall(UnitHealth, unit)
     local okM, m = pcall(UnitHealthMax, unit)
-    if not okH or not okM or h == nil or m == nil then o:Hide() return end
+    if not okH or not okM or h == nil or m == nil then Diag("update", "no health") o:Hide() return end
     o.dot:SetWidth(o.bar:GetWidth())
     -- Protected values may go to the bars, but can't be compared here.
     if not pcall(o.hp.SetMinMaxValues, o.hp, 0, m) or not pcall(o.hp.SetValue, o.hp, h)
        or not pcall(o.dot.SetMinMaxValues, o.dot, 0, m) then
-        o:Hide() return
+        Diag("update", "health refused by bar") o:Hide() return
     end
     o.dot:SetValue(d)
     local c = COLORS[M.db.color] or COLORS.WHITE
@@ -377,6 +393,7 @@ local function Update(unit)
     end
     o.tex:SetVertexColor(c[1], c[2], c[3], (M.db.alpha or 70) / 100)
     o:Show()
+    Diag("update", IsSecret(h) and "shown (health protected)" or "shown")
 end
 
 local ticker, Ticker
@@ -457,11 +474,9 @@ end)
 -- ---------------------------------------------------------------------------
 M.slash = "dots"
 function M:Slash()
-    local tp = C_NamePlate.GetNamePlateForUnit("target")
-    local unit = tp and tp.namePlateUnitToken
-    if unit and IsSecret(unit) then unit = nil end
+    local unit, why = TargetUnit()
     for k, v in pairs(M.db.diag or {}) do self:Print(("  %s: %s"):format(k, tostring(v))) end
-    if not unit then self:Print("dots: target an enemy whose nameplate is shown.") return end
+    if not unit then self:Print("dots: " .. why .. " – target an enemy whose nameplate is shown.") return end
     Collect(unit)
     local plate = C_NamePlate.GetNamePlateForUnit(unit)
     self:Print(("dots: %s, health bar %s, %d of your DoTs read, %d damage left%s"):format(

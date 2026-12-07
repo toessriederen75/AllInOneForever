@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.56.2
+- **DoT preview: finds your target's nameplate reliably**
+
 ## 2.56.1
 - **DoT preview also works in combat (tracks your own casts)**
 
