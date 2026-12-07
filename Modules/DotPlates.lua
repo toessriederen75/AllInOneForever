@@ -1,0 +1,363 @@
+-- AllInOne: damage over time on the nameplates. The part of an enemy's
+-- health bar that your own damage-over-time spells will still take away is
+-- drawn hatched, ending at the current health. When the hatching reaches the
+-- left end of the bar, your DoTs alone will kill the enemy and you can move
+-- on to the next one.
+--
+-- How much a DoT still does is read from its tooltip (damage per tick and
+-- tick interval, or total damage over its duration) once per application,
+-- then counted down with the time left. The bar is drawn by the game from
+-- the health values themselves, so it also works where those are protected.
+--
+-- Cost: one tooltip read when one of your DoTs is put on or refreshed, and
+-- a small update of the shown plates twice a second while you are in combat.
+
+local ADDON, ns = ...
+if ns.env then setfenv(1, ns.env) end
+local AIO, L = ns.AIO, ns.L
+
+if GetLocale() == "deDE" then
+    L["DoT damage on nameplates"] = "DoT-Schaden auf Namensplaketten"
+    L["Shows hatched on the health bar how much your DoTs will still do."] = "Zeigt schraffiert im Lebensbalken, wie viel Schaden deine DoTs noch machen."
+    L["On every enemy nameplate, the part of the health bar that your own damage-over-time spells will still take away is drawn hatched. If the hatching reaches the left end of the bar, your DoTs alone will kill the enemy – you can move on to the next one. The damage is read from the tooltips of your DoTs."] =
+        "Auf jeder gegnerischen Namensplakette wird der Teil des Lebensbalkens schraffiert, den deine eigenen Schaden-über-Zeit-Zauber noch abziehen werden. Reicht die Schraffur bis ans linke Ende des Balkens, stirbt der Gegner allein an deinen DoTs – du kannst zum nächsten. Der Schaden wird aus den Tooltips deiner DoTs gelesen."
+    L["Colour"]            = "Farbe"
+    L["White"]             = "Weiss"
+    L["Yellow"]            = "Gelb"
+    L["Purple"]            = "Violett"
+    L["Green"]             = "Grün"
+    L["Opacity"]           = "Deckkraft"
+    L["Red when the DoTs kill"] = "Rot, wenn die DoTs töten"
+end
+
+local COLORS = {
+    WHITE  = { 1, 1, 1 },
+    YELLOW = { 1, 0.85, 0.2 },
+    PURPLE = { 0.75, 0.45, 1 },
+    GREEN  = { 0.4, 1, 0.4 },
+}
+local KILL = { 1, 0.2, 0.2 }
+
+local defaults = { color = "WHITE", alpha = 70, killRed = true }
+
+local M = AIO:NewModule("dotplates", {
+    title    = L["DoT damage on nameplates"],
+    short    = L["Shows hatched on the health bar how much your DoTs will still do."],
+    desc     = L["On every enemy nameplate, the part of the health bar that your own damage-over-time spells will still take away is drawn hatched. If the hatching reaches the left end of the bar, your DoTs alone will kill the enemy – you can move on to the next one. The damage is read from the tooltips of your DoTs."],
+    category = "display",
+    default  = true,
+    defaults = defaults,
+    options  = {
+        { type = "select", key = "color", label = L["Colour"], width = 140, values = {
+            { value = "WHITE", label = L["White"] }, { value = "YELLOW", label = L["Yellow"] },
+            { value = "PURPLE", label = L["Purple"] }, { value = "GREEN", label = L["Green"] } } },
+        { type = "slider", key = "alpha", label = L["Opacity"], min = 20, max = 100, step = 5,
+          format = function(v) return v .. " %" end },
+        { type = "toggle", key = "killRed", label = L["Red when the DoTs kill"] },
+    },
+})
+
+local HATCH = "Interface\\AddOns\\" .. ADDON .. "\\Media\\ui\\hatch.tga"
+local IsSecret = _G.issecretvalue or function() return false end
+local floor, ceil, min, max, tonumber = math.floor, math.ceil, math.min, math.max, tonumber
+
+local units = {}     -- nameplate unit -> true while its plate is shown
+local overlays = {}  -- nameplate unit -> overlay of its plate
+local dots = {}      -- nameplate unit -> list of { id, amount, interval, total, duration, expires }
+local parsed = {}    -- aura instance id -> { amount, interval } or { total, duration } or false
+
+-- ---------------------------------------------------------------------------
+-- Reading a DoT's tooltip
+-- ---------------------------------------------------------------------------
+
+-- "1,234" / "1.234" -> 1234 (amounts never have decimals)
+local function Amount(s) return tonumber((s:gsub("[^%d]", ""))) end
+-- "1,5" / "1.5" -> 1.5
+local function Seconds(s) return tonumber((s:gsub(",", "."):gsub("%.$", ""))) end
+
+local PER_TICK = {   -- amount, interval
+    { "(%d[%d,%.]*)%s+[%a%s]-damage every ([%d%.,]+) sec", 1, 2 },
+    { "alle ([%d%.,]+) Sek[%a]*%.?%s+(%d[%d%.]*)%s*[%a%s]-[Ss]chaden", 2, 1 },
+    { "(%d[%d%.]*)%s*[%a%s]-[Ss]chaden alle ([%d%.,]+) Sek", 1, 2 },
+}
+local OVER = {       -- total, duration
+    { "(%d[%d,%.]*)%s+[%a%s]-damage over ([%d%.,]+) sec", 1, 2 },
+    { "im Verlauf von ([%d%.,]+) Sek[%a]*%.?%s+(%d[%d%.]*)%s*[%a%s]-[Ss]chaden", 2, 1 },
+    { "(%d[%d%.]*)%s*[%a%s]-[Ss]chaden im Verlauf von ([%d%.,]+) Sek", 1, 2 },
+    { "(%d[%d%.]*)%s*[%a%s]-[Ss]chaden über ([%d%.,]+) Sek", 1, 2 },
+}
+
+local function Match(text, list)
+    for _, p in ipairs(list) do
+        local a, b = text:match(p[1])
+        if a then
+            local r = { a, b }
+            local n, t = r[p[2]], r[p[3]]
+            n, t = Amount(n), Seconds(t)
+            if n and t and n > 0 and t > 0 then return n, t end
+        end
+    end
+end
+
+local function ParseText(text)
+    if type(text) ~= "string" or IsSecret(text) then return end
+    local n, t = Match(text, PER_TICK)
+    if n then return { amount = n, interval = t } end
+    n, t = Match(text, OVER)
+    if n then return { total = n, duration = t } end
+end
+M.ParseText = ParseText   -- for the tests
+
+local function ReadTooltip(unit, aura)
+    local info
+    if C_TooltipInfo and C_TooltipInfo.GetUnitDebuffByAuraInstanceID then
+        local ok, r = pcall(C_TooltipInfo.GetUnitDebuffByAuraInstanceID, unit, aura.auraInstanceID, "HARMFUL|PLAYER")
+        if ok then info = r end
+    end
+    if not info or not info.lines then return end
+    for _, line in ipairs(info.lines) do
+        local text = line.leftText
+        if text and not IsSecret(text) then
+            local r = ParseText(text)
+            if r then return r end
+        end
+    end
+end
+
+-- ---------------------------------------------------------------------------
+-- Collecting your DoTs on a unit
+-- ---------------------------------------------------------------------------
+
+local function Collect(unit)
+    local list = dots[unit]
+    if list then for i = #list, 1, -1 do list[i] = nil end else list = {}; dots[unit] = list end
+    if not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) then return end
+    for i = 1, 40 do
+        local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, unit, i, "HARMFUL|PLAYER")
+        if not ok or not aura then break end
+        local id, expires = aura.auraInstanceID, aura.expirationTime
+        if id and not IsSecret(id) and expires and not IsSecret(expires) and expires > 0 then
+            local p = parsed[id]
+            if p == nil then
+                p = ReadTooltip(unit, aura) or false
+                parsed[id] = p
+            end
+            if p then
+                list[#list + 1] = { p = p, expires = expires,
+                    duration = (not IsSecret(aura.duration) and aura.duration) or p.duration }
+            end
+        end
+    end
+end
+
+-- Damage the DoTs on the unit will still do.
+local function Remaining(unit)
+    local list, now, sum = dots[unit], GetTime(), 0
+    if not list then return 0 end
+    for _, d in ipairs(list) do
+        local left = d.expires - now
+        if left > 0 then
+            local p = d.p
+            if p.amount then
+                sum = sum + p.amount * ceil(left / p.interval - 0.05)
+            elseif p.total then
+                sum = sum + p.total * min(1, left / p.duration)
+            end
+        end
+    end
+    return floor(sum)
+end
+
+-- ---------------------------------------------------------------------------
+-- Drawing
+-- ---------------------------------------------------------------------------
+
+local function FindBar(frame, depth)
+    if not frame or depth > 3 then return end
+    for _, c in ipairs({ frame:GetChildren() }) do
+        if c.GetObjectType and c:GetObjectType() == "StatusBar" and not c.aioDot
+           and c:GetWidth() > 20 then
+            return c
+        end
+    end
+    for _, c in ipairs({ frame:GetChildren() }) do
+        if not c.aioDot then
+            local b = FindBar(c, depth + 1)
+            if b then return b end
+        end
+    end
+end
+
+local function HealthBar(plate)
+    local uf = plate.UnitFrame
+    local bar = uf and (uf.healthBar or (uf.HealthBarsContainer and uf.HealthBarsContainer.healthBar))
+    if bar then return bar end
+    return FindBar(uf or plate, 0)
+end
+
+local function Overlay(unit)
+    local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit(unit)
+    if not plate or (plate.IsForbidden and plate:IsForbidden()) then return end
+    local o = plate.aioDot
+    if not o then
+        local bar = HealthBar(plate)
+        if not bar then M.db.why = "no health bar"; return end
+        -- Clips the hatching to the health bar.
+        o = CreateFrame("Frame", nil, bar)
+        o.aioDot = true
+        o:SetAllPoints(bar)
+        o:SetFrameLevel(bar:GetFrameLevel() + 2)
+        if o.SetClipsChildren then o:SetClipsChildren(true) end
+        -- Invisible bar with the current health: its end is where the
+        -- hatching ends. The game places it, protected values or not.
+        local hp = CreateFrame("StatusBar", nil, o)
+        hp.aioDot = true
+        hp:SetAllPoints(o)
+        hp:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+        hp:SetStatusBarColor(0, 0, 0, 0)
+        -- Bar as wide as the health bar, filled from the right with the DoT
+        -- damage, its right end at the end of the health.
+        local dot = CreateFrame("StatusBar", nil, o)
+        dot.aioDot = true
+        dot:SetPoint("TOPRIGHT", hp:GetStatusBarTexture(), "TOPRIGHT")
+        dot:SetPoint("BOTTOMRIGHT", hp:GetStatusBarTexture(), "BOTTOMRIGHT")
+        dot:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+        dot:SetStatusBarColor(0, 0, 0, 0)
+        if dot.SetReverseFill then dot:SetReverseFill(true) end
+        local tex = dot:CreateTexture(nil, "OVERLAY")
+        tex:SetTexture(HATCH, "REPEAT", "REPEAT")
+        tex:SetHorizTile(true)
+        tex:SetVertTile(true)
+        tex:SetAllPoints(dot:GetStatusBarTexture())
+        o.hp, o.dot, o.tex, o.bar = hp, dot, tex, bar
+        plate.aioDot = o
+        M.db.why = nil
+    end
+    overlays[unit] = o
+    return o
+end
+
+local function Hide(unit)
+    local o = overlays[unit]
+    if o then o:Hide() end
+end
+
+local function Update(unit)
+    if not M.enabled then return end
+    local d = Remaining(unit)
+    if d <= 0 then Hide(unit) return end
+    local o = Overlay(unit)
+    if not o then return end
+    local okH, h = pcall(UnitHealth, unit)
+    local okM, m = pcall(UnitHealthMax, unit)
+    if not okH or not okM or h == nil or m == nil then o:Hide() return end
+    o.dot:SetWidth(o.bar:GetWidth())
+    -- Protected values may go to the bars, but can't be compared here.
+    if not pcall(o.hp.SetMinMaxValues, o.hp, 0, m) or not pcall(o.hp.SetValue, o.hp, h)
+       or not pcall(o.dot.SetMinMaxValues, o.dot, 0, m) then
+        o:Hide() return
+    end
+    o.dot:SetValue(d)
+    local c = COLORS[M.db.color] or COLORS.WHITE
+    if M.db.killRed and not IsSecret(h) then
+        local ok, kills = pcall(function() return d >= h end)
+        if ok and kills then c = KILL end
+    end
+    o.tex:SetVertexColor(c[1], c[2], c[3], (M.db.alpha or 70) / 100)
+    o:Show()
+end
+
+local ticker, Ticker
+local function UpdateAll()
+    local any
+    for unit in pairs(units) do
+        Update(unit)
+        if not any and Remaining(unit) > 0 then any = true end
+    end
+    -- Out of combat with nothing running down: no more updates needed.
+    if ticker and not any and not InCombatLockdown() then Ticker(false) end
+end
+
+function Ticker(on)
+    if on and not ticker and C_Timer and C_Timer.NewTicker then
+        ticker = C_Timer.NewTicker(0.5, UpdateAll)
+    elseif not on and ticker then
+        ticker:Cancel(); ticker = nil
+    end
+end
+
+local function AuraChanged(unit)
+    if not units[unit] then return end
+    Collect(unit)
+    Update(unit)
+    if not ticker and dots[unit] and #dots[unit] > 0 then Ticker(true) end
+end
+
+local function Added(unit)
+    units[unit] = true
+    AuraChanged(unit)
+end
+
+function M:OnEnable()
+    if C_NamePlate and C_NamePlate.GetNamePlates then
+        for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+            local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+            if unit then Added(unit) end
+        end
+    end
+    Ticker(InCombatLockdown())
+end
+
+function M:OnDisable()
+    Ticker(false)
+    for unit in pairs(overlays) do Hide(unit) end
+end
+
+function M:OnSettingChanged() UpdateAll() end
+
+M:On("NAME_PLATE_UNIT_ADDED", Added)
+M:On("NAME_PLATE_UNIT_REMOVED", function(unit)
+    Hide(unit)
+    units[unit], overlays[unit], dots[unit] = nil, nil, nil
+end)
+M:On("UNIT_AURA", AuraChanged)
+M:On("UNIT_HEALTH", function(unit) if units[unit] then Update(unit) end end)
+M:On("UNIT_MAXHEALTH", function(unit) if units[unit] then Update(unit) end end)
+M:On("PLAYER_REGEN_DISABLED", function() Ticker(true) end)
+M:On("PLAYER_REGEN_ENABLED", function()
+    UpdateAll()
+    -- Keep counting down while DoTs are still running out of combat.
+    local any
+    for unit in pairs(units) do if dots[unit] and #dots[unit] > 0 then any = true end end
+    if not any then Ticker(false) end
+    -- Forget tooltip reads of auras that are gone.
+    for id in pairs(parsed) do parsed[id] = nil end
+    for unit in pairs(units) do Collect(unit) end
+end)
+
+-- ---------------------------------------------------------------------------
+-- /aio dots: what the module sees on your target
+-- ---------------------------------------------------------------------------
+M.slash = "dots"
+function M:Slash()
+    local unit
+    for u in pairs(units) do
+        local ok, same = pcall(UnitIsUnit, u, "target")
+        if ok and same == true then unit = u end
+    end
+    if not unit then self:Print("dots: target an enemy whose nameplate is shown.") return end
+    Collect(unit)
+    local plate = C_NamePlate.GetNamePlateForUnit(unit)
+    self:Print(("dots: %s, health bar %s, %d of your DoTs read, %d damage left%s"):format(
+        unit, (plate and HealthBar(plate)) and "found" or "NOT found", #(dots[unit] or {}),
+        Remaining(unit), M.db.why and (" (" .. M.db.why .. ")") or ""))
+    for i = 1, 40 do
+        local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, unit, i, "HARMFUL|PLAYER")
+        if not ok or not aura then break end
+        local p = aura.auraInstanceID and parsed[aura.auraInstanceID]
+        local name = IsSecret(aura.name) and "?" or tostring(aura.name)
+        self:Print(("  %s: %s"):format(name, p and (p.amount and (p.amount .. " every " .. p.interval .. " s")
+            or (p.total .. " over " .. p.duration .. " s")) or "tooltip not understood"))
+    end
+    Update(unit)
+end

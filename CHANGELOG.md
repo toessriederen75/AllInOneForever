@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.56.0 – DoT Preview
+- **DoT damage shown hatched on enemy nameplates** – see when your DoTs alone will kill
+
 ## 2.55.0
 - **New options tab "Paladin" with the blessing and seal menus (paladins only)**
 
