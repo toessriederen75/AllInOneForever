@@ -45,12 +45,16 @@ local KILL = { 1, 0.2, 0.2 }
 
 local defaults = { style = "LEFT", tint = "GREY", opacity = 30, killRed = true }
 
+local NAMEPLATE_ADDONS = { "Plater", "Kui_Nameplates", "NeatPlates", "TidyPlates", "TidyPlates_ThreatPlates", "Platynator" }
+
 local M = AIO:NewModule("dotplates", {
     title    = L["DoT damage on nameplates"],
     short    = L["Shows on the health bar how much your DoTs will still do."],
     desc     = L["On every enemy nameplate, the damage your own damage-over-time spells will still do is shown on the health bar: as a grey bar from the left (when it reaches the end of the health, your DoTs alone will kill the enemy – move on to the next one) or hatched at the end of the health. The damage is read from your DoTs and your casts."],
     category = "display",
     default  = true,
+    -- Nameplate add-ons replace Blizzard's plates: then this stays off.
+    conflicts = NAMEPLATE_ADDONS,
     defaults = defaults,
     options  = {
         { type = "select", key = "style", label = L["Display"], width = 220, values = {

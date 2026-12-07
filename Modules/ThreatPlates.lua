@@ -32,12 +32,16 @@ end
 
 local defaults = { role = "AUTO", groupOnly = false, pos = "LEFT", size = 12 }
 
+local NAMEPLATE_ADDONS = { "Plater", "Kui_Nameplates", "NeatPlates", "TidyPlates", "TidyPlates_ThreatPlates", "Platynator" }
+
 local M = AIO:NewModule("threatplates", {
     title    = L["Threat on nameplates"],
     short    = L["Your threat in percent on every enemy nameplate."],
     desc     = L["Shows on Blizzard's nameplates how much threat you have on each enemy you fight, in percent, coloured for your role. As a tank: green you hold it safely, yellow someone is close, red you lost it. As damage dealer or healer: green safe, yellow getting close, red you have it."],
     category = "display",
     default  = true,
+    -- Nameplate add-ons replace Blizzard's plates: then this stays off.
+    conflicts = NAMEPLATE_ADDONS,
     defaults = defaults,
     options  = {
         { type = "select", key = "role", label = L["Role"], width = 160, values = {

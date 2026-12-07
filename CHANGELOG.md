@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.57.4
+- **Threat and DoT preview pause when a nameplate add-on (Plater, Kui, Threat Plates …) is installed**
+
 ## 2.57.3
 - **DoT preview: counts the ticks that really land**
 

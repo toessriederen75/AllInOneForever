@@ -305,6 +305,7 @@ end
 --       options = { ... },              -- drawn by Options.lua, see there
 --       OnEnable = function(M) end,     -- switched on (also at login)
 --       OnDisable = function(M) end,    -- switched off; without it a /reload is asked for
+--       conflicts = { "Plater" },       -- stays off while one of these add-ons is loaded
 --   })
 --   M:On("EVENT", function(...) end)   -- only called while the module is on
 --   M:Print("text %s", value)
@@ -436,10 +437,21 @@ function AIO:ModuleDB(key)
     return db
 end
 
+-- The first add-on of the module's conflicts list that is loaded, if any.
+local function Conflict(m)
+    if not m.conflicts then return end
+    local Loaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+    for _, name in ipairs(m.conflicts) do
+        if Loaded and Loaded(name) then return name end
+    end
+end
+
 function AIO:SetModuleEnabled(key, on)
     local m = self.modules[key]
     if not m or m.alwaysOn then return end
     m.db.enabled = on and true or false
+    m.blockedBy = Conflict(m)
+    if on and m.blockedBy then return end
     if on and not m.enabled then
         m.enabled = true
         if m.OnEnable then
@@ -461,7 +473,9 @@ function AIO:EnableModules()
     for _, key in ipairs(self.moduleOrder) do
         local m = self.modules[key]
         m.db = self:ModuleDB(key)
-        if m.alwaysOn or m.db.enabled then
+        -- Another add-on does this job: stay off, the setting is kept.
+        m.blockedBy = Conflict(m)
+        if m.alwaysOn or (m.db.enabled and not m.blockedBy) then
             m.enabled = true
             if m.OnEnable then
                 local ok, err = pcall(m.OnEnable, m)
