@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.57.5
+- **Mail: "Open all" reports the money you really collected**
+
 ## 2.57.4
 - **Threat and DoT preview pause when a nameplate add-on (Plater, Kui, Threat Plates …) is installed**
 
