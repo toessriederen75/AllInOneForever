@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.57.1
+- **DoT preview: grey bar shows the full damage of all your DoTs added up**
+
 ## 2.57.0
 - **DoT preview: grey bar from the left with smooth animation (hatched style still selectable)**
 

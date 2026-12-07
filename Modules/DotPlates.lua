@@ -225,7 +225,9 @@ local function Collect(unit)
                 parsed[id] = p
             end
             if p then
+                local dur = aura.duration
                 fresh[#fresh + 1] = { p = p, expires = expires,
+                    duration = (dur and not IsSecret(dur) and dur > 0) and dur or nil,
                     spell = not IsSecret(aura.spellId) and aura.spellId or nil }
             end
         end
@@ -260,20 +262,29 @@ local function Cast(spellID)
     for i = #list, 1, -1 do
         if list[i].spell == spellID then table.remove(list, i) end
     end
-    list[#list + 1] = { p = p, expires = GetTime() + p.duration, spell = spellID }
+    list[#list + 1] = { p = p, expires = GetTime() + p.duration, duration = p.duration, spell = spellID }
     Diag("cast", spellID .. " on " .. unit .. ": " .. (p.total or p.amount) .. " over " .. p.duration .. " s")
     return unit
 end
 
--- Damage the DoTs on the unit will still do.
-local function Remaining(unit)
+-- Damage of all DoTs running on the unit, added up. full: what each does
+-- over its whole duration (stays the same until it runs out); else what it
+-- will still do from now on.
+local function Remaining(unit, full)
     local list, now, sum = dots[unit], GetTime(), 0
     if not list then return 0 end
     for _, d in ipairs(list) do
         local left = d.expires - now
         if left > 0 then
             local p = d.p
-            if p.amount then
+            local dur = d.duration or p.duration
+            if full and dur and dur > 0 then
+                if p.amount then
+                    sum = sum + p.amount * max(1, floor(dur / p.interval + 0.05))
+                else
+                    sum = sum + p.total * min(1, dur / (p.duration or dur))
+                end
+            elseif p.amount then
                 sum = sum + p.amount * ceil(left / p.interval - 0.05)
             elseif p.total then
                 sum = sum + p.total * min(1, left / (p.duration or left))
@@ -400,7 +411,7 @@ end
 
 local function Update(unit)
     if not M.enabled then return end
-    local d = Remaining(unit)
+    local d = Remaining(unit, M.db.style ~= "HATCH")
     if d <= 0 then Hide(unit) return end
     local o = Overlay(unit)
     if not o then return end
@@ -513,9 +524,9 @@ function M:Slash()
     if not unit then self:Print("dots: " .. why .. " – target an enemy whose nameplate is shown.") return end
     Collect(unit)
     local plate = C_NamePlate.GetNamePlateForUnit(unit)
-    self:Print(("dots: %s, health bar %s, %d of your DoTs read, %d damage left%s"):format(
+    self:Print(("dots: %s, health bar %s, %d of your DoTs read, %d damage in total, %d still to come"):format(
         unit, (plate and HealthBar(plate)) and "found" or "NOT found", #(dots[unit] or {}),
-        Remaining(unit), ""))
+        Remaining(unit, true), Remaining(unit)))
     for i = 1, 40 do
         local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, unit, i, "HARMFUL|PLAYER")
         if not ok or not aura then break end
