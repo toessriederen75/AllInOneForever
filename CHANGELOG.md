@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.57.2
+- **DoT preview: grey bar shrinks again with the damage still to come**
+
 ## 2.57.1
 - **DoT preview: grey bar shows the full damage of all your DoTs added up**
 

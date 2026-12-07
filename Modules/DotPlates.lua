@@ -411,7 +411,7 @@ end
 
 local function Update(unit)
     if not M.enabled then return end
-    local d = Remaining(unit, M.db.style ~= "HATCH")
+    local d = Remaining(unit)
     if d <= 0 then Hide(unit) return end
     local o = Overlay(unit)
     if not o then return end
