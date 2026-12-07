@@ -1,0 +1,37 @@
+# Posts a news message with images into the Discord channel – only when a
+# .github/news/<name>/post.json is pushed (the approved message). All PNG
+# files in that folder are uploaded with it (referenced as attachment://).
+# Needs the repository secret DISCORD_WEBHOOK.
+name: Discord news
+
+on:
+  push:
+    branches: [main]
+    paths: [".github/news/*/post.json"]
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Post to Discord
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+        run: |
+          if [ -z "$DISCORD_WEBHOOK" ]; then echo "No DISCORD_WEBHOOK secret, skipped."; exit 0; fi
+          for post in $(git diff --name-only HEAD~1 HEAD -- '.github/news/*/post.json'); do
+            [ -f "$post" ] || continue
+            dir="$(dirname "$post")"
+            args=(-F "payload_json=<$post")
+            i=0
+            for img in "$dir"/*.png; do
+              [ -f "$img" ] || continue
+              args+=(-F "files[$i]=@$img")
+              i=$((i + 1))
+            done
+            curl -sS -f "${args[@]}" "$DISCORD_WEBHOOK"
+            echo "Posted $post"
+          done

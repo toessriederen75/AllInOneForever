@@ -1,0 +1,30 @@
+{
+  "username": "AllInOne",
+  "content": "## AllInOneForever – New Features",
+  "embeds": [
+    {
+      "title": "DoT damage on nameplates",
+      "url": "https://github.com/toessriederen75/AllInOneForever#dot",
+      "color": 15258703,
+      "description": "A grey bar on the enemy health bar shows how much damage your DoTs will still do – all your DoTs added up. When it reaches the end of the health, the mob dies to your DoTs and you can move on to the next one.\n*Helpers → Display → DoT damage on nameplates*",
+      "image": { "url": "attachment://dot.png" }
+    },
+    { "url": "https://github.com/toessriederen75/AllInOneForever#dot", "image": { "url": "attachment://dot-options.png" } },
+    {
+      "title": "Elite portrait",
+      "url": "https://github.com/toessriederen75/AllInOneForever#portrait",
+      "color": 15258703,
+      "description": "Frame your own portrait like an elite or rare mob – classic gold or silver dragon.\n*Helpers → Display → Elite portrait*",
+      "image": { "url": "attachment://portrait.png" }
+    },
+    { "url": "https://github.com/toessriederen75/AllInOneForever#portrait", "image": { "url": "attachment://portrait-options.png" } },
+    {
+      "title": "Reveal the whole map",
+      "url": "https://github.com/toessriederen75/AllInOneForever#map",
+      "color": 15258703,
+      "description": "Shows the unexplored parts of every zone map, tinted so you can tell them from the explored ones. Off by default.\n*Maps → Reveal the whole map*",
+      "image": { "url": "attachment://map-options.png" },
+      "fields": [ { "name": "Download", "value": "[AllInOneForever-2.57.4.zip](https://github.com/toessriederen75/AllInOneForever/releases/download/v2.57.4/AllInOneForever-2.57.4.zip)\nWowUp: search for AllInOneForever (WowUp Hub)" } ]
+    }
+  ]
+}
