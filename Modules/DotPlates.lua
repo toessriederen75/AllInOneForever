@@ -108,46 +108,138 @@ local function ParseText(text)
 end
 M.ParseText = ParseText   -- for the tests
 
-local function ReadTooltip(unit, aura)
-    local info
-    if C_TooltipInfo and C_TooltipInfo.GetUnitDebuffByAuraInstanceID then
-        local ok, r = pcall(C_TooltipInfo.GetUnitDebuffByAuraInstanceID, unit, aura.auraInstanceID, "HARMFUL|PLAYER")
-        if ok then info = r end
+-- What the module saw last (kept in the saved variables, for /aio dots).
+local function Diag(key, value)
+    local d = M.db.diag
+    if not d then d = {}; M.db.diag = d end
+    if d[key] ~= value then d[key] = value; d.time = date("%Y-%m-%d %H:%M:%S") end
+end
+
+local scan
+local function ScanTooltip(unit, index)
+    if not scan then
+        scan = CreateFrame("GameTooltip", "AIODotScanTip", nil, "GameTooltipTemplate")
     end
+    scan:SetOwner(WorldFrame, "ANCHOR_NONE")
+    if not pcall(scan.SetUnitAura, scan, unit, index, "HARMFUL|PLAYER") then return end
+    local lines = {}
+    for i = 2, scan:NumLines() do
+        local fs = _G["AIODotScanTipTextLeft" .. i]
+        lines[#lines + 1] = { leftText = fs and fs:GetText() }
+    end
+    scan:Hide()
+    return { lines = lines }
+end
+
+local function FromLines(info)
     if not info or not info.lines then return end
+    local first
     for _, line in ipairs(info.lines) do
         local text = line.leftText
         if text and not IsSecret(text) then
             local r = ParseText(text)
             if r then return r end
+            first = first or text
         end
     end
+    return nil, first
+end
+
+-- Spell id -> what its description says (cached, the description of a
+-- spell rank doesn't change).
+local spells = {}
+local function FromSpell(spellID)
+    if not spellID or IsSecret(spellID) then return end
+    local r = spells[spellID]
+    if r == nil then
+        local text
+        if C_Spell and C_Spell.GetSpellDescription then
+            local ok, t = pcall(C_Spell.GetSpellDescription, spellID)
+            if ok then text = t end
+        elseif GetSpellDescription then
+            local ok, t = pcall(GetSpellDescription, spellID)
+            if ok then text = t end
+        end
+        if type(text) ~= "string" or IsSecret(text) or text == "" then return end   -- not loaded yet
+        r = ParseText(text) or false
+        -- A DoT from a cast needs its duration as well.
+        if r and r.amount and not r.duration then
+            local over = text:match("([%d%.,]+) sec") or text:match("([%d%.,]+) Sek")
+            r.duration = over and tonumber((over:gsub(",", ".")))
+        end
+        spells[spellID] = r
+        if not r then Diag("spell", spellID .. ": " .. text:sub(1, 120)) end
+    end
+    return r or nil
+end
+
+local function ReadTooltip(unit, aura, index)
+    local id = aura.auraInstanceID
+    if C_TooltipInfo and C_TooltipInfo.GetUnitDebuffByAuraInstanceID then
+        local ok, info = pcall(C_TooltipInfo.GetUnitDebuffByAuraInstanceID, unit, id, "HARMFUL|PLAYER")
+        local r, first = FromLines(ok and info)
+        if r then return r end
+        if first then Diag("tooltip", first:sub(1, 120)) end
+    end
+    if C_TooltipInfo and C_TooltipInfo.GetUnitDebuff then
+        local ok, info = pcall(C_TooltipInfo.GetUnitDebuff, unit, index, "HARMFUL|PLAYER")
+        local r = FromLines(ok and info)
+        if r then return r end
+    end
+    local r, first = FromLines(ScanTooltip(unit, index))
+    if r then return r end
+    if first then Diag("tooltip", first:sub(1, 120)) end
+    return FromSpell(aura.spellId)
 end
 
 -- ---------------------------------------------------------------------------
 -- Collecting your DoTs on a unit
 -- ---------------------------------------------------------------------------
 
+-- Read from the auras on the unit. If the game hides them right now (it does
+-- at times in combat), what is known from your casts is kept.
 local function Collect(unit)
-    local list = dots[unit]
-    if list then for i = #list, 1, -1 do list[i] = nil end else list = {}; dots[unit] = list end
     if not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) then return end
+    local fresh = {}
     for i = 1, 40 do
         local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, unit, i, "HARMFUL|PLAYER")
-        if not ok or not aura then break end
+        if not ok then Diag("auras", "hidden (error)") return end
+        if not aura then break end
         local id, expires = aura.auraInstanceID, aura.expirationTime
-        if id and not IsSecret(id) and expires and not IsSecret(expires) and expires > 0 then
+        if IsSecret(id) or IsSecret(expires) then Diag("auras", "hidden (protected)") return end
+        if id and expires and expires > 0 then
             local p = parsed[id]
             if p == nil then
-                p = ReadTooltip(unit, aura) or false
+                p = ReadTooltip(unit, aura, i) or false
                 parsed[id] = p
             end
             if p then
-                list[#list + 1] = { p = p, expires = expires,
-                    duration = (not IsSecret(aura.duration) and aura.duration) or p.duration }
+                fresh[#fresh + 1] = { p = p, expires = expires,
+                    spell = not IsSecret(aura.spellId) and aura.spellId or nil }
             end
         end
     end
+    Diag("auras", ("readable, %d DoT(s) understood"):format(#fresh))
+    dots[unit] = fresh
+end
+
+-- Your casts: a DoT cast on your target goes on the target's nameplate at
+-- once, with the duration from the spell's description. Works also while
+-- the game hides the auras.
+local function Cast(spellID)
+    local p = FromSpell(spellID)
+    if not p or not p.duration then return end
+    local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit("target")
+    local unit = plate and plate.namePlateUnitToken
+    if not unit or IsSecret(unit) or not units[unit] then return end
+    local list = dots[unit] or {}
+    dots[unit] = list
+    for i = #list, 1, -1 do
+        if list[i].spell == spellID then table.remove(list, i) end
+    end
+    list[#list + 1] = { p = p, expires = GetTime() + p.duration, spell = spellID }
+    Diag("cast", spellID)
+    return unit
 end
 
 -- Damage the DoTs on the unit will still do.
@@ -161,7 +253,7 @@ local function Remaining(unit)
             if p.amount then
                 sum = sum + p.amount * ceil(left / p.interval - 0.05)
             elseif p.total then
-                sum = sum + p.total * min(1, left / p.duration)
+                sum = sum + p.total * min(1, left / (p.duration or left))
             end
         end
     end
@@ -175,8 +267,9 @@ end
 local function FindBar(frame, depth)
     if not frame or depth > 3 then return end
     for _, c in ipairs({ frame:GetChildren() }) do
+        local okW, wide = pcall(function() return c:GetWidth() > 20 end)
         if c.GetObjectType and c:GetObjectType() == "StatusBar" and not c.aioDot
-           and c:GetWidth() > 20 then
+           and (wide or not okW) then
             return c
         end
     end
@@ -200,8 +293,28 @@ local function Overlay(unit)
     if not plate or (plate.IsForbidden and plate:IsForbidden()) then return end
     local o = plate.aioDot
     if not o then
+        if plate.aioDotNone then return end
         local bar = HealthBar(plate)
-        if not bar then M.db.why = "no health bar"; return end
+        if not bar then
+            -- Note what the plate is made of, to find the bar later.
+            local t = {}
+            local function Walk(f, depth)
+                if depth > 3 or #t > 40 then return end
+                for _, c in ipairs({ f:GetChildren() }) do
+                    local w, h = c:GetWidth(), c:GetHeight()
+                    t[#t + 1] = ("%s%s %s %sx%s"):format(("  "):rep(depth), c:GetObjectType(),
+                        tostring(c:GetName() or (c.GetDebugName and c:GetDebugName()) or "?"),
+                        IsSecret(w) and "?" or floor(w), IsSecret(h) and "?" or floor(h))
+                    Walk(c, depth + 1)
+                end
+            end
+            pcall(Walk, plate, 0)
+            M.db.plateTree = t
+            plate.aioDotNone = true
+            Diag("bar", "not found")
+            return
+        end
+        Diag("bar", "found " .. tostring((bar.GetDebugName and bar:GetDebugName()) or bar:GetName()))
         -- Clips the hatching to the health bar.
         o = CreateFrame("Frame", nil, bar)
         o.aioDot = true
@@ -231,7 +344,6 @@ local function Overlay(unit)
         tex:SetAllPoints(dot:GetStatusBarTexture())
         o.hp, o.dot, o.tex, o.bar = hp, dot, tex, bar
         plate.aioDot = o
-        M.db.why = nil
     end
     overlays[unit] = o
     return o
@@ -321,6 +433,11 @@ M:On("NAME_PLATE_UNIT_REMOVED", function(unit)
     units[unit], overlays[unit], dots[unit] = nil, nil, nil
 end)
 M:On("UNIT_AURA", AuraChanged)
+M:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
+    if unit ~= "player" then return end
+    local u = Cast(spellID)
+    if u then Update(u); Ticker(true) end
+end)
 M:On("UNIT_HEALTH", function(unit) if units[unit] then Update(unit) end end)
 M:On("UNIT_MAXHEALTH", function(unit) if units[unit] then Update(unit) end end)
 M:On("PLAYER_REGEN_DISABLED", function() Ticker(true) end)
@@ -340,24 +457,24 @@ end)
 -- ---------------------------------------------------------------------------
 M.slash = "dots"
 function M:Slash()
-    local unit
-    for u in pairs(units) do
-        local ok, same = pcall(UnitIsUnit, u, "target")
-        if ok and same == true then unit = u end
-    end
+    local tp = C_NamePlate.GetNamePlateForUnit("target")
+    local unit = tp and tp.namePlateUnitToken
+    if unit and IsSecret(unit) then unit = nil end
+    for k, v in pairs(M.db.diag or {}) do self:Print(("  %s: %s"):format(k, tostring(v))) end
     if not unit then self:Print("dots: target an enemy whose nameplate is shown.") return end
     Collect(unit)
     local plate = C_NamePlate.GetNamePlateForUnit(unit)
     self:Print(("dots: %s, health bar %s, %d of your DoTs read, %d damage left%s"):format(
         unit, (plate and HealthBar(plate)) and "found" or "NOT found", #(dots[unit] or {}),
-        Remaining(unit), M.db.why and (" (" .. M.db.why .. ")") or ""))
+        Remaining(unit), ""))
     for i = 1, 40 do
         local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, unit, i, "HARMFUL|PLAYER")
         if not ok or not aura then break end
         local p = aura.auraInstanceID and parsed[aura.auraInstanceID]
+        if IsSecret(aura.name) or IsSecret(aura.auraInstanceID) then self:Print("  auras hidden right now") break end
         local name = IsSecret(aura.name) and "?" or tostring(aura.name)
         self:Print(("  %s: %s"):format(name, p and (p.amount and (p.amount .. " every " .. p.interval .. " s")
-            or (p.total .. " over " .. p.duration .. " s")) or "tooltip not understood"))
+            or (p.total .. " over " .. tostring(p.duration) .. " s")) or "tooltip not understood"))
     end
     Update(unit)
 end

@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.56.1
+- **DoT preview also works in combat (tracks your own casts)**
+
 ## 2.56.0 – DoT Preview
 - **DoT damage shown hatched on enemy nameplates** – see when your DoTs alone will kill
 
