@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.57.0
+- **DoT preview: grey bar from the left with smooth animation (hatched style still selectable)**
+
 ## 2.56.2
 - **DoT preview: finds your target's nameplate reliably**
 

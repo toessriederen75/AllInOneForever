@@ -18,9 +18,13 @@ local AIO, L = ns.AIO, ns.L
 
 if GetLocale() == "deDE" then
     L["DoT damage on nameplates"] = "DoT-Schaden auf Namensplaketten"
-    L["Shows hatched on the health bar how much your DoTs will still do."] = "Zeigt schraffiert im Lebensbalken, wie viel Schaden deine DoTs noch machen."
-    L["On every enemy nameplate, the part of the health bar that your own damage-over-time spells will still take away is drawn hatched. If the hatching reaches the left end of the bar, your DoTs alone will kill the enemy – you can move on to the next one. The damage is read from the tooltips of your DoTs."] =
-        "Auf jeder gegnerischen Namensplakette wird der Teil des Lebensbalkens schraffiert, den deine eigenen Schaden-über-Zeit-Zauber noch abziehen werden. Reicht die Schraffur bis ans linke Ende des Balkens, stirbt der Gegner allein an deinen DoTs – du kannst zum nächsten. Der Schaden wird aus den Tooltips deiner DoTs gelesen."
+    L["Shows on the health bar how much your DoTs will still do."] = "Zeigt im Lebensbalken, wie viel Schaden deine DoTs noch machen."
+    L["On every enemy nameplate, the damage your own damage-over-time spells will still do is shown on the health bar: as a grey bar from the left (when it reaches the end of the health, your DoTs alone will kill the enemy – move on to the next one) or hatched at the end of the health. The damage is read from your DoTs and your casts."] =
+        "Auf jeder gegnerischen Namensplakette wird im Lebensbalken gezeigt, wie viel Schaden deine eigenen Schaden-über-Zeit-Zauber noch machen: als grauer Balken von links (reicht er bis ans Ende des Lebens, stirbt der Gegner allein an deinen DoTs – du kannst zum nächsten) oder schraffiert am Ende des Lebens. Der Schaden wird aus deinen DoTs und deinen Casts gelesen."
+    L["Display"]           = "Darstellung"
+    L["Grey from the left"] = "Grau von links"
+    L["Hatched at the end of the health"] = "Schraffiert am Ende des Lebens"
+    L["Grey"]              = "Grau"
     L["Colour"]            = "Farbe"
     L["White"]             = "Weiss"
     L["Yellow"]            = "Gelb"
@@ -31,6 +35,7 @@ if GetLocale() == "deDE" then
 end
 
 local COLORS = {
+    GREY   = { 0.75, 0.75, 0.75 },
     WHITE  = { 1, 1, 1 },
     YELLOW = { 1, 0.85, 0.2 },
     PURPLE = { 0.75, 0.45, 1 },
@@ -38,20 +43,23 @@ local COLORS = {
 }
 local KILL = { 1, 0.2, 0.2 }
 
-local defaults = { color = "WHITE", alpha = 70, killRed = true }
+local defaults = { style = "LEFT", tint = "GREY", opacity = 30, killRed = true }
 
 local M = AIO:NewModule("dotplates", {
     title    = L["DoT damage on nameplates"],
-    short    = L["Shows hatched on the health bar how much your DoTs will still do."],
-    desc     = L["On every enemy nameplate, the part of the health bar that your own damage-over-time spells will still take away is drawn hatched. If the hatching reaches the left end of the bar, your DoTs alone will kill the enemy – you can move on to the next one. The damage is read from the tooltips of your DoTs."],
+    short    = L["Shows on the health bar how much your DoTs will still do."],
+    desc     = L["On every enemy nameplate, the damage your own damage-over-time spells will still do is shown on the health bar: as a grey bar from the left (when it reaches the end of the health, your DoTs alone will kill the enemy – move on to the next one) or hatched at the end of the health. The damage is read from your DoTs and your casts."],
     category = "display",
     default  = true,
     defaults = defaults,
     options  = {
-        { type = "select", key = "color", label = L["Colour"], width = 140, values = {
-            { value = "WHITE", label = L["White"] }, { value = "YELLOW", label = L["Yellow"] },
+        { type = "select", key = "style", label = L["Display"], width = 220, values = {
+            { value = "LEFT", label = L["Grey from the left"] },
+            { value = "HATCH", label = L["Hatched at the end of the health"] } } },
+        { type = "select", key = "tint", label = L["Colour"], width = 140, values = {
+            { value = "GREY", label = L["Grey"] }, { value = "WHITE", label = L["White"] }, { value = "YELLOW", label = L["Yellow"] },
             { value = "PURPLE", label = L["Purple"] }, { value = "GREEN", label = L["Green"] } } },
-        { type = "slider", key = "alpha", label = L["Opacity"], min = 20, max = 100, step = 5,
+        { type = "slider", key = "opacity", label = L["Opacity"], min = 10, max = 100, step = 5,
           format = function(v) return v .. " %" end },
         { type = "toggle", key = "killRed", label = L["Red when the DoTs kill"] },
     },
@@ -303,6 +311,18 @@ local function HealthBar(plate)
     return FindBar(uf or plate, 0)
 end
 
+-- Glides the shown damage to the real one (new DoTs grow in, ticks shrink
+-- softly instead of jumping).
+local function Smooth(o, elapsed)
+    local target, cur = o.target or 0, o.shown or 0
+    if cur == target then return end
+    local step = (target - cur) * min(1, elapsed * 8)
+    if math.abs(target - cur) < 1 or math.abs(step) < 0.5 then cur = target else cur = cur + step end
+    o.shown = cur
+    o.dot:SetValue(cur)
+    o.left:SetValue(cur)
+end
+
 local function Overlay(unit)
     local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit(unit)
     if not plate then Diag("update", "no plate for " .. unit) return end
@@ -358,7 +378,15 @@ local function Overlay(unit)
         tex:SetHorizTile(true)
         tex:SetVertTile(true)
         tex:SetAllPoints(dot:GetStatusBarTexture())
-        o.hp, o.dot, o.tex, o.bar = hp, dot, tex, bar
+        -- Bar from the left end, as long as the DoT damage: when it reaches
+        -- the end of the health, the DoTs kill.
+        local left = CreateFrame("StatusBar", nil, o)
+        left.aioDot = true
+        left:SetAllPoints(o)
+        left:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+        o.hp, o.dot, o.tex, o.left, o.bar = hp, dot, tex, left, bar
+        o.shown = 0
+        o:SetScript("OnUpdate", Smooth)
         plate.aioDot = o
     end
     overlays[unit] = o
@@ -367,7 +395,7 @@ end
 
 local function Hide(unit)
     local o = overlays[unit]
-    if o then o:Hide() end
+    if o then o:Hide(); o.shown, o.target = 0, 0 end
 end
 
 local function Update(unit)
@@ -382,16 +410,22 @@ local function Update(unit)
     o.dot:SetWidth(o.bar:GetWidth())
     -- Protected values may go to the bars, but can't be compared here.
     if not pcall(o.hp.SetMinMaxValues, o.hp, 0, m) or not pcall(o.hp.SetValue, o.hp, h)
-       or not pcall(o.dot.SetMinMaxValues, o.dot, 0, m) then
+       or not pcall(o.dot.SetMinMaxValues, o.dot, 0, m)
+       or not pcall(o.left.SetMinMaxValues, o.left, 0, m) then
         Diag("update", "health refused by bar") o:Hide() return
     end
-    o.dot:SetValue(d)
-    local c = COLORS[M.db.color] or COLORS.WHITE
+    o.target = d
+    local hatch = M.db.style == "HATCH"
+    o.dot:SetShown(hatch)
+    o.left:SetShown(not hatch)
+    local c = COLORS[M.db.tint] or COLORS.GREY
     if M.db.killRed and not IsSecret(h) then
         local ok, kills = pcall(function() return d >= h end)
         if ok and kills then c = KILL end
     end
-    o.tex:SetVertexColor(c[1], c[2], c[3], (M.db.alpha or 70) / 100)
+    local a = (M.db.opacity or 30) / 100
+    o.tex:SetVertexColor(c[1], c[2], c[3], hatch and max(a, 0.5) or a)
+    o.left:SetStatusBarColor(c[1], c[2], c[3], a)
     o:Show()
     Diag("update", IsSecret(h) and "shown (health protected)" or "shown")
 end
