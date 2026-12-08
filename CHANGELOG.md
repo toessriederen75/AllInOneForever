@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.57.6
+- **Quest tracker follows the quest log: untracked quests disappear**
+
 ## 2.57.5
 - **Mail: "Open all" reports the money you really collected**
 
