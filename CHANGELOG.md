@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.57.7
+- **Keyring: keys show their tooltip again and are no longer counted as bank items** (#6)
+
 ## 2.57.6
 - **Quest tracker follows the quest log: untracked quests disappear**
 

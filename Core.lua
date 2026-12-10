@@ -42,6 +42,10 @@ if AIO.BANK_TABS then
     AIO.BANK_MAIN     = BI.CharacterBankTab_1
     AIO.FIRST_BANKBAG = BI.CharacterBankTab_2 or (BI.CharacterBankTab_1 + 1)
     AIO.NUM_BANKBAGS  = math.max(0, n - 1)
+    -- With bank tabs the old bank container is not the bank any more, and
+    -- on Forever the keyring has its number (-1): it must not be taken for
+    -- the bank (tooltips, item counts, locks). No bag has this number.
+    if AIO.KEYRING == AIO.BANK then AIO.BANK = -1000 end
 end
 -- The container that is the bank itself.
 AIO.BANK_BAG = AIO.BANK_MAIN or AIO.BANK

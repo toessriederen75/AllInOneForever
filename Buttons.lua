@@ -280,6 +280,16 @@ local function LiveEnter(self)
         GameTooltip:SetBagItem(bag, slot)
     end
     if GameTooltip:NumLines() == 0 then
+        -- Some slots the game has no bag tooltip for: the item link still works.
+        local link = self.link
+        if not link then
+            local get = (C_Container and C_Container.GetContainerItemLink) or _G.GetContainerItemLink
+            local ok, l = pcall(get, bag, slot)
+            if ok then link = l end
+        end
+        if link then pcall(GameTooltip.SetHyperlink, GameTooltip, link) end
+    end
+    if GameTooltip:NumLines() == 0 then
         GameTooltip:Hide()
         ResetCursor()
         return
