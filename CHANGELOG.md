@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.57.8
+- **Info bar: honor and arena points shown correctly**
+
 ## 2.57.7
 - **Keyring: keys show their tooltip again and are no longer counted as bank items** (#6)
 
