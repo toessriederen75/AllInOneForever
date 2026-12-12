@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.58.0
+- **Auto accept skips low-level (grey) quests**
+
 ## 2.57.8
 - **Info bar: honor and arena points shown correctly**
 
