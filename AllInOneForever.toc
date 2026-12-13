@@ -44,6 +44,7 @@ Modules\Chat.lua
 Modules\SpellRanks.lua
 Modules\Gtfo.lua
 Modules\Travel.lua
+Modules\QuestTurnIn.lua
 Modules\MapData.lua
 MapRevealData.lua
 Modules\MapInfo.lua

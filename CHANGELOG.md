@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.59.0
+- **Quest turn-ins shown on the continent and world map**
+
 ## 2.58.0
 - **Auto accept skips low-level (grey) quests**
 
