@@ -632,11 +632,19 @@ function AIO:MirrorBlizzardBags()
         f:HookScript("OnShow", away)
         if f:IsShown() then away(f) end
     end
+    -- The game places its bags again in its own layout passes (also the
+    -- Edit Mode's): they are moved away right after, from our own timer, so
+    -- that no add-on code runs inside those passes and taints them.
+    local queued
+    local function awayAll()
+        queued = false
+        for _, f in ipairs(frames) do
+            if f:IsShown() then away(f) end
+        end
+    end
     if type(_G.UpdateContainerFrameAnchors) == "function" then
         hooksecurefunc("UpdateContainerFrameAnchors", function()
-            for _, f in ipairs(frames) do
-                if f:IsShown() then away(f) end
-            end
+            if not queued then queued = true; C_Timer.After(0, awayAll) end
         end)
     end
 

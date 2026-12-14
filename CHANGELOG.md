@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.59.1
+- **Fixed: "Auras cannot be accessed … tainted by AllInOneForever" (Edit Mode)**
+
 ## 2.59.0
 - **Quest turn-ins shown on the continent and world map**
 

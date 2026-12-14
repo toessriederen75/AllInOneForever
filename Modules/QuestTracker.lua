@@ -656,19 +656,13 @@ end
 
 local BLIZZ = { "ObjectiveTrackerFrame", "QuestWatchFrame", "WatchFrame" }
 local hookedBlizz = {}
-local hiddenParent
+local hiddenByUs = {}   -- kept here, not on Blizzard's frame (that would taint it)
 
--- Blizzard's tracker is put into a hidden frame (out of combat): then no
--- Show() of the game brings it back. In combat, where that is not allowed,
--- it is only made invisible until combat ends.
-local function Hidden()
-    if not hiddenParent then
-        hiddenParent = CreateFrame("Frame")
-        hiddenParent:Hide()
-    end
-    return hiddenParent
-end
-
+-- Blizzard's tracker is a frame of the game's Edit Mode. Moving it into
+-- another parent from an add-on taints the Edit Mode's layout pass, and the
+-- game then refuses things further down that pass (reading auras). So it is
+-- only hidden, and never from inside the game's own code: a moment later,
+-- from our own timer. In combat it is just made invisible until combat ends.
 local function Wanted() return M.enabled and M.db.hideBlizzard end
 
 local function Apply(t)
@@ -677,15 +671,19 @@ local function Apply(t)
             t:SetAlpha(0)
             pending = true
         else
-            if not t.aioParent then t.aioParent = t:GetParent() or UIParent end
-            if t:GetParent() ~= Hidden() then t:SetParent(hiddenParent) end
+            if t:IsShown() then t:Hide() end
             t:SetAlpha(1)
         end
     else
         if InCombatLockdown() then pending = true return end
-        if t.aioParent and t:GetParent() == hiddenParent then t:SetParent(t.aioParent) end
+        if hiddenByUs[t] then t:Show() end
         t:SetAlpha(1)
     end
+    hiddenByUs[t] = Wanted() or nil
+end
+
+local function ApplySoon(t)
+    C_Timer.After(0, function() Apply(t) end)
 end
 
 local function BlizzardTracker()
@@ -694,7 +692,7 @@ local function BlizzardTracker()
         if t then
             if not hookedBlizz[t] then
                 hookedBlizz[t] = true
-                t:HookScript("OnShow", function(self) if Wanted() then Apply(self) end end)
+                t:HookScript("OnShow", function(self) if Wanted() then ApplySoon(self) end end)
             end
             Apply(t)
         end
