@@ -667,12 +667,13 @@ local function Wanted() return M.enabled and M.db.hideBlizzard end
 
 local function Apply(t)
     if Wanted() then
+        -- Stays see-through: when the game shows it again (opening the map,
+        -- for one), nothing flashes up until it is hidden a moment later.
+        t:SetAlpha(0)
         if InCombatLockdown() then
-            t:SetAlpha(0)
             pending = true
-        else
-            if t:IsShown() then t:Hide() end
-            t:SetAlpha(1)
+        elseif t:IsShown() then
+            t:Hide()
         end
     else
         if InCombatLockdown() then pending = true return end

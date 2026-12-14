@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.59.2
+- **Blizzard quest tracker no longer flashes up (e.g. when opening the map)**
+
 ## 2.59.1
 - **Fixed: "Auras cannot be accessed … tainted by AllInOneForever" (Edit Mode)**
 
