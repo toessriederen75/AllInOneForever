@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.60.1
+- **Characters with the same first name are kept apart; characters saved before the realm was known are found again**
+
 ## 2.60.0
 - **Missing buffs: Righteous Fury reminder for Protection paladins**
 

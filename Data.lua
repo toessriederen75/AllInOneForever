@@ -143,11 +143,26 @@ function AIO:ResetCounts() index = nil end
 -- Characters
 -- ---------------------------------------------------------------------------
 
+--- The realm name, once the game knows it (it can be empty right at login).
+function AIO:KnownRealm()
+    if not self.realm or self.realm == "" then
+        local r = GetRealmName()
+        self.realm = (r and r ~= "") and r or nil
+    end
+    return self.realm
+end
+
+--- The key a character's data is saved under: on Forever the whole
+--- "First Last" name (two characters may share a first name there), else
+--- the name.
+function AIO:PlayerKey()
+    return self.PlayerFullName() or UnitName("player")
+end
+
 function AIO:RealmData(realm)
     -- Some events (guild, money) can come before PLAYER_LOGIN has set these.
-    self.realm  = self.realm or GetRealmName()
-    self.player = self.player or UnitName("player")
-    realm = realm or self.realm
+    self.player = self.player or self:PlayerKey()
+    realm = realm or self:KnownRealm() or ""
     local all = self.db.realms
     local r = all[realm]
     if not r then r = {}; all[realm] = r end
@@ -189,6 +204,38 @@ function AIO:UpdateCharacter()
     c.fullName = self.PlayerFullName() or c.fullName
 end
 
+--- Tidies saved characters: what was saved before the game knew the realm
+--- (under an empty realm name) goes to the realm, and characters saved under
+--- their first name only move to their whole name. Of two entries for the
+--- same character, the one seen last stays.
+function AIO:TidyCharacters()
+    local realm = self:KnownRealm()
+    if not realm then return end
+    local all = self.db.realms
+    local r = all[realm] or {}
+    all[realm] = r
+    local function put(key, c)
+        local old = r[key]
+        if not old or old == c or (c.lastSeen or 0) >= (old.lastSeen or 0) then r[key] = c end
+    end
+    local early = all[""]
+    if early then
+        for key, c in pairs(early) do
+            if type(c) == "table" then put(c.fullName or key, c) end
+        end
+        all[""] = nil
+    end
+    local move = {}
+    for key, c in pairs(r) do
+        if type(c) == "table" and c.fullName and c.fullName ~= key then move[key] = c end
+    end
+    for key, c in pairs(move) do
+        if r[key] == c then r[key] = nil end
+        put(c.fullName, c)
+    end
+    index = nil
+end
+
 --- Names on this realm with saved data, the current character first.
 function AIO:Characters()
     local list = {}
@@ -201,8 +248,12 @@ function AIO:Characters()
 end
 
 function AIO:ForgetCharacter(name)
-    name = name:sub(1, 1):upper() .. name:sub(2):lower()
+    name = strtrim(name or "")
     local r = self:RealmData()
+    -- Any spelling: "leeloo dallas" finds "Leeloo Dallas".
+    for key in pairs(r) do
+        if key:lower() == name:lower() then name = key break end
+    end
     if name == self.player or not r[name] then
         self:Print(L["No saved character called %s on this realm."], name)
         return

@@ -938,8 +938,10 @@ local function Step(fn, ...)
 end
 
 AIO:On("PLAYER_LOGIN", function()
-    AIO.realm  = GetRealmName()
-    AIO.player = UnitName("player")
+    AIO.realm  = nil
+    AIO:KnownRealm()
+    AIO.player = AIO:PlayerKey()
+    Step(AIO.TidyCharacters, AIO)
     Step(AIO.Style.UseClassAccent, AIO.Style)
     Step(AIO.UpdateCharacter, AIO)
     if not ns.lite then
@@ -950,6 +952,23 @@ AIO:On("PLAYER_LOGIN", function()
         if not ns.noGuild and AIO.settings.replaceGuild and _G.GuildBankFrame then Step(AIO.Ghost, AIO, _G.GuildBankFrame) end
     end
     AIO:EnableModules()
+end)
+
+-- The realm or the surname can come a little after login on Forever: then
+-- the character moves to its right place now.
+AIO:On("PLAYER_ENTERING_WORLD", function()
+    if not AIO.db or not AIO.player then return end
+    local hadRealm = AIO.realm
+    local realm = AIO:KnownRealm()
+    local key = AIO:PlayerKey()
+    if realm and (not hadRealm or key ~= AIO.player) then
+        local c = AIO:CharData()
+        c.fullName = AIO.PlayerFullName() or c.fullName
+        AIO.player = key
+        Step(AIO.TidyCharacters, AIO)
+        Step(AIO.UpdateCharacter, AIO)
+        if AIO.RefreshAll then Step(AIO.RefreshAll, AIO) end
+    end
 end)
 
 AIO:On("PLAYER_MONEY", function()
