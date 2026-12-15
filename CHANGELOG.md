@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.60.0
+- **Missing buffs: Righteous Fury reminder for Protection paladins**
+
 ## 2.59.2
 - **Blizzard quest tracker no longer flashes up (e.g. when opening the map)**
 
