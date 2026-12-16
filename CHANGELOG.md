@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.60.7
+- **Quest tracker: folding a place in the quest log no longer shows untracked quests**
+
 ## 2.60.6
 - **Fixed: characters shown twice when the game gives no realm name at all** (#7)
 
