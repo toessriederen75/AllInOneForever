@@ -1,0 +1,10 @@
+{
+  "username": "AllInOne",
+  "embeds": [
+    {
+      "title": "Buff timers in minutes",
+      "color": 15258703,
+      "description": "Long buffs now show their time left in minutes instead of hours – e.g. **118 m** instead of **2 h** (Rallying Cry of the Dragonslayer & co.), and seconds in the last minute. Your debuffs too.\n\n**Don't want it?** `/aio` → **Helpers → Display** → switch off **Buff times in minutes**."
+    }
+  ]
+}
