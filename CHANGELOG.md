@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.60.2
+- **Fixed: characters counted twice in gold and item counts**
+
 ## 2.60.1
 - **Characters with the same first name are kept apart; characters saved before the realm was known are found again**
 

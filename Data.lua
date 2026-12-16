@@ -233,6 +233,22 @@ function AIO:TidyCharacters()
         if r[key] == c then r[key] = nil end
         put(c.fullName, c)
     end
+    -- Old entries saved under the first name only, from before the surname
+    -- was known: when the same character (first name and class) is saved
+    -- under its whole name too, the old entry goes; it would be counted twice.
+    local stale = {}
+    for key, c in pairs(r) do
+        if type(c) == "table" and not key:find(" ", 1, true) and not c.fullName then
+            for other, o in pairs(r) do
+                if type(o) == "table" and other:sub(1, #key + 1) == key .. " "
+                   and (o.class == nil or c.class == nil or o.class == c.class) then
+                    stale[key] = true
+                    break
+                end
+            end
+        end
+    end
+    for key in pairs(stale) do r[key] = nil end
     index = nil
 end
 
