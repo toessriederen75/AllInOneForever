@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.60.4
+- **Fixed: characters listed twice when the game does not tell the realm name**
+
 ## 2.60.3
 - **Fixed: items of a character listed twice in tooltips**
 

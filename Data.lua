@@ -144,12 +144,29 @@ function AIO:ResetCounts() index = nil end
 -- ---------------------------------------------------------------------------
 
 --- The realm name, once the game knows it (it can be empty right at login).
+local function Named(r)
+    return type(r) == "string" and r ~= "" and not (_G.issecretvalue and issecretvalue(r)) and r or nil
+end
+
 function AIO:KnownRealm()
-    if not self.realm or self.realm == "" then
-        local r = GetRealmName()
-        self.realm = (r and r ~= "") and r or nil
+    if self.realm and self.realm ~= "" then return self.realm end
+    local r = Named(GetRealmName())
+        or (_G.GetNormalizedRealmName and Named(GetNormalizedRealmName()))
+        or (_G.UnitFullName and Named(select(2, UnitFullName("player"))))
+    if not r and self.db and self.db.realms then
+        -- Forever doesn't always tell the realm name: when all your saved
+        -- characters are on one realm, it is that one.
+        local only
+        for name in pairs(self.db.realms) do
+            if name ~= "" then
+                if only then only = nil break end
+                only = name
+            end
+        end
+        r = only
     end
-    return self.realm
+    self.realm = r
+    return r
 end
 
 --- The key a character's data is saved under: on Forever the whole
