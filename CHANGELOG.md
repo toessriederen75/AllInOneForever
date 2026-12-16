@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.61.0
+- **Buff times in minutes instead of hours**
+
 ## 2.60.7
 - **Quest tracker: folding a place in the quest log no longer shows untracked quests**
 

@@ -36,6 +36,7 @@ Modules\InfoBar.lua
 Modules\Tooltip.lua
 Modules\ThreatPlates.lua
 Modules\DotPlates.lua
+Modules\BuffMinutes.lua
 Modules\PlayerBorder.lua
 Modules\Minimap.lua
 Modules\ButtonBag.lua
