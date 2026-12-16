@@ -964,7 +964,7 @@ AIO:On("PLAYER_ENTERING_WORLD", function()
     local hadRealm = AIO.realm
     local realm = AIO:KnownRealm()
     local key = AIO:PlayerKey()
-    if realm and (not hadRealm or key ~= AIO.player) then
+    if (realm and not hadRealm) or key ~= AIO.player then
         local c = AIO:CharData()
         c.fullName = AIO.PlayerFullName() or c.fullName
         AIO.player = key

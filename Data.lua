@@ -213,7 +213,7 @@ end
 --- Once the whole name is known, the current character's data moves to it.
 function AIO:CheckPlayerKey()
     local full = self.PlayerFullName()
-    if not full or full == self.player or not self:KnownRealm() then return end
+    if not full or full == self.player then return end
     local c = self:CharData()
     c.fullName = full
     self.player = full
@@ -272,8 +272,9 @@ end
 --- their first name only move to their whole name. Of two entries for the
 --- same character, the one seen last stays.
 function AIO:TidyCharacters()
-    local realm = self:KnownRealm()
-    if not realm then return end
+    -- No realm name at all (Forever): the characters live under "", and
+    -- are tidied there.
+    local realm = self:KnownRealm() or ""
     local all = self.db.realms
     local r = all[realm] or {}
     all[realm] = r

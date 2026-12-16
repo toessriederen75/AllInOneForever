@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.60.6
+- **Fixed: characters shown twice when the game gives no realm name at all** (#7)
+
 ## 2.60.5
 - **Fixed: other characters missing (surname taken for the realm)**
 
