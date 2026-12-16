@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.62.0 – Sparkles
+- **New "Sparkles" menu: herbs, ore, quest objects, footlockers and corpses sparkle, each in its own colour**
+- **Safe self-cast and hiding of interaction icons**
+
 ## 2.61.2
 - **Fixed: buff times in minutes now written into Blizzard's own text**
 

@@ -356,6 +356,8 @@ AIO.categories = {
       blurb = L["Reminders for missing buffs and a watch on your consumables."] },
     { key = "display",  section = "helpers", label = L["Display"], icon = "Interface\\Icons\\INV_Misc_Spyglass_02",
       blurb = L["Info bar, tooltips, addon buttons and experience."] },
+    { key = "sparkles", section = "helpers", label = L["Sparkles"], icon = "Interface\\Icons\\INV_Misc_Gem_Pearl_04",
+      blurb = L["Herbs, ore, quest objects and corpses sparkle, each in its own colour."] },
     { key = "windows",  section = "helpers", label = L["Blizzard windows"], icon = "Interface\\Icons\\INV_Scroll_03",
       blurb = L["Larger quest log, profession and trainer windows."] },
     { key = "comfort",  section = "helpers", label = L["Comfort"], icon = "Interface\\Icons\\INV_Misc_Gear_01",

@@ -51,3 +51,4 @@ MapRevealData.lua
 Modules\MapInfo.lua
 Modules\MapReveal.lua
 Modules\Sparkle.lua
+Modules\Sparkles.lua

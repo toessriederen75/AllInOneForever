@@ -23,9 +23,10 @@ local M = AIO:NewModule("sparkle", {
     title    = L["Quest items glitter"],
     short    = L["Objects you need for a quest glitter again."],
     desc     = L["The game's own glitter on objects you can loot for a quest. The outline around objects under the mouse is switched off for it, because the game shows only one of the two."],
-    category = "display",
+    category = "sparkles",
     default  = true,
     defaults = {},
+    conflicts = { "ForeverLootSparkles" },
 })
 
 local QUEST_CVARS = {

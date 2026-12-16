@@ -159,6 +159,7 @@ if GetLocale() == "deDE" then
     L["Accepting and handing in quests on their own, skipping gossip."] = "Quests automatisch annehmen und abgeben, Gespräche überspringen."
     L["Reminders for missing buffs and a watch on your consumables."] = "Erinnerung an fehlende Buffs und ein Blick auf deine Verbrauchsgüter."
     L["Info bar, tooltips, addon buttons and experience."] = "Info-Leiste, Tooltips, Addon-Knöpfe und Erfahrung."
+    L["Herbs, ore, quest objects and corpses sparkle, each in its own colour."] = "Kräuter, Erz, Questobjekte und Leichen funkeln, jede Art in eigener Farbe."
     L["Mail helpers, error filter, looting and small automations."] = "Post-Helfer, Fehlerfilter, Plündern und kleine Automatiken."
     L["Improvements for the chat window."] = "Verbesserungen für das Chatfenster."
     L["Blizzard windows"]     = "Blizzard-Fenster"
