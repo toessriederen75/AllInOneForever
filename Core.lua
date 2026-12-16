@@ -952,6 +952,9 @@ AIO:On("PLAYER_LOGIN", function()
         if not ns.noGuild and AIO.settings.replaceGuild and _G.GuildBankFrame then Step(AIO.Ghost, AIO, _G.GuildBankFrame) end
     end
     AIO:EnableModules()
+    -- Forever: the surname can come a few seconds after login.
+    C_Timer.After(3, function() Step(AIO.CheckPlayerKey, AIO) end)
+    C_Timer.After(15, function() Step(AIO.CheckPlayerKey, AIO) end)
 end)
 
 -- The realm or the surname can come a little after login on Forever: then

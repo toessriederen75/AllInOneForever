@@ -156,7 +156,37 @@ end
 --- "First Last" name (two characters may share a first name there), else
 --- the name.
 function AIO:PlayerKey()
-    return self.PlayerFullName() or UnitName("player")
+    local full = self.PlayerFullName()
+    if full then return full end
+    -- Right after login the surname may not be known yet: then the entry
+    -- saved earlier for this character (same first name and class) is used,
+    -- so the data doesn't land under the first name alone.
+    local first = UnitName("player")
+    local realm = self:KnownRealm()
+    local r = realm and self.db and self.db.realms[realm]
+    if first and r then
+        local class = select(2, UnitClass("player"))
+        local found
+        for key, c in pairs(r) do
+            if type(c) == "table" and key:sub(1, #first + 1) == first .. " " and c.class == class then
+                if found then return first end   -- two such: can't tell
+                found = key
+            end
+        end
+        if found then return found end
+    end
+    return first
+end
+
+--- Once the whole name is known, the current character's data moves to it.
+function AIO:CheckPlayerKey()
+    local full = self.PlayerFullName()
+    if not full or full == self.player or not self:KnownRealm() then return end
+    local c = self:CharData()
+    c.fullName = full
+    self.player = full
+    self:TidyCharacters()
+    if self.RefreshAll then pcall(self.RefreshAll, self) end
 end
 
 function AIO:RealmData(realm)
@@ -202,6 +232,7 @@ function AIO:UpdateCharacter()
     c.guild    = GetGuildInfo("player")
     c.lastSeen = time()
     c.fullName = self.PlayerFullName() or c.fullName
+    self:CheckPlayerKey()
 end
 
 --- Tidies saved characters: what was saved before the game knew the realm
@@ -214,9 +245,23 @@ function AIO:TidyCharacters()
     local all = self.db.realms
     local r = all[realm] or {}
     all[realm] = r
+    -- Two entries of one character become one: the newer one wins, what
+    -- only the older one has (the bank, say) is kept.
     local function put(key, c)
         local old = r[key]
-        if not old or old == c or (c.lastSeen or 0) >= (old.lastSeen or 0) then r[key] = c end
+        if not old or old == c then r[key] = c return end
+        local new, older = c, old
+        if (old.lastSeen or 0) > (c.lastSeen or 0) then new, older = old, c end
+        for k, v in pairs(older) do
+            if new[k] == nil then new[k] = v end
+        end
+        if type(older.bags) == "table" then
+            new.bags = new.bags or {}
+            for bag, data in pairs(older.bags) do
+                if new.bags[bag] == nil then new.bags[bag] = data end
+            end
+        end
+        r[key] = new
     end
     local early = all[""]
     if early then

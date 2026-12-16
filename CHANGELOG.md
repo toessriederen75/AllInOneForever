@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.60.3
+- **Fixed: items of a character listed twice in tooltips**
+
 ## 2.60.2
 - **Fixed: characters counted twice in gold and item counts**
 
