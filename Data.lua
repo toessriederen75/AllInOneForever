@@ -148,17 +148,32 @@ local function Named(r)
     return type(r) == "string" and r ~= "" and not (_G.issecretvalue and issecretvalue(r)) and r or nil
 end
 
+--- A saved "realm" that isn't one: on Forever the surname comes where the
+--- realm used to be, and data was saved under it by mistake.
+local function Bogus(name, chars)
+    if name == "" then return true end
+    for _, c in pairs(chars) do
+        local full = type(c) == "table" and c.fullName
+        if full and full:match(" (.+)$") == name then return true end
+    end
+    return false
+end
+AIO.BogusRealm = Bogus
+
 function AIO:KnownRealm()
     if self.realm and self.realm ~= "" then return self.realm end
-    local r = Named(GetRealmName())
-        or (_G.GetNormalizedRealmName and Named(GetNormalizedRealmName()))
-        or (_G.UnitFullName and Named(select(2, UnitFullName("player"))))
+    local surname = select(2, UnitName("player"))
+    local function ok(r)
+        r = Named(r)
+        if r and r ~= surname then return r end
+    end
+    local r = ok(GetRealmName()) or (_G.GetNormalizedRealmName and ok(GetNormalizedRealmName()))
     if not r and self.db and self.db.realms then
         -- Forever doesn't always tell the realm name: when all your saved
         -- characters are on one realm, it is that one.
         local only
-        for name in pairs(self.db.realms) do
-            if name ~= "" then
+        for name, chars in pairs(self.db.realms) do
+            if not Bogus(name, chars) then
                 if only then only = nil break end
                 only = name
             end
@@ -280,12 +295,13 @@ function AIO:TidyCharacters()
         end
         r[key] = new
     end
-    local early = all[""]
-    if early then
-        for key, c in pairs(early) do
-            if type(c) == "table" then put(c.fullName or key, c) end
+    for name, early in pairs(all) do
+        if name ~= realm and Bogus(name, early) then
+            for key, c in pairs(early) do
+                if type(c) == "table" then put(c.fullName or key, c) end
+            end
+            all[name] = nil
         end
-        all[""] = nil
     end
     local move = {}
     for key, c in pairs(r) do
