@@ -1,0 +1,17 @@
+{
+  "username": "AllInOne",
+  "content": "## AllInOneForever – New Feature: Sparkles",
+  "embeds": [
+    {
+      "title": "Herbs, ore and more sparkle",
+      "color": 15258703,
+      "description": "As you come near them, herbs, ore veins, quest objects, footlockers and corpses with loot (or to skin) sparkle, each kind in its own colour. Dimmer when out of reach, grey when you can't use it yet.\n\n• Pick which kinds sparkle and their colours\n• Only your own professions (on by default)\n• Safe self-cast: soft targeting pauses in combat and next to players/NPCs\n• Optionally hide the game's interaction icons\n\n**Don't want it?** Open the options with `/aio` → **Helpers → Sparkles** → switch off **Herbs, ore and more sparkle** (and **Quest items glitter** if you like). All game settings it changed go back as they were.",
+      "fields": [
+        {
+          "name": "Download",
+          "value": "[AllInOneForever-2.62.0.zip](https://github.com/toessriederen75/AllInOneForever/releases/download/v2.62.0/AllInOneForever-2.62.0.zip)\nWowUp: search for AllInOneForever (WowUp Hub)"
+        }
+      ]
+    }
+  ]
+}
