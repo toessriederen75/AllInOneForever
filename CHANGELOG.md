@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.63.1
+- **Righteous Fury reminder for Protection paladins, like the Well Fed reminder**
+- **Profession links: diagnostics**
+
 ## 2.63.0
 - **New Mage tab: teleport and portal menus**
 

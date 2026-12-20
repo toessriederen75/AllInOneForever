@@ -102,8 +102,7 @@ local CLASSES = {
         { key = "aura", label = L["Aura"],
           spells = { 465, 7294, 19746, 19876, 19888, 19891, 32223, 20218 },
           cast = { 465, 7294, 19746, 19876, 19888, 19891, 32223, 20218 } },
-        -- Only for tanks: shown while most talent points are in Protection.
-        { key = "furytank", label = L["Righteous Fury (Protection only)"], spells = { 25780 }, cast = { 25780 }, prot = true },
+        -- Righteous Fury for tanks: its own reminder (FuryReminder.lua).
     },
     HUNTER = {
         { key = "aspect", label = L["Aspect"],

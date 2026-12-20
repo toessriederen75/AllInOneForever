@@ -308,9 +308,30 @@ local function OnLink(link)
     ShowURL(url)
 end
 
+-- Profession links ("trade:"): what happened after the click, for
+-- /aio tradelink. Only looked at, nothing is changed.
+local TRADE_FRAMES = { "TradeSkillFrame", "ProfessionsFrame", "CraftFrame" }
+local function WatchTradeLink(link)
+    if type(link) ~= "string" or IsSecret(link) or link:sub(1, 6) ~= "trade:" then return end
+    local d = { link = link, at = date("%H:%M:%S"),
+        api = (C_TradeSkillUI and "C_TradeSkillUI" or "-") .. " " .. (_G.GetTradeSkillListLink and "ListLink" or "-") }
+    M.db.tradeLink = d
+    C_Timer.After(0.8, function()
+        local open = {}
+        for _, n in ipairs(TRADE_FRAMES) do
+            local f = _G[n]
+            if f and f.IsShown and f:IsShown() then open[#open + 1] = n end
+        end
+        local tip = _G.ItemRefTooltip
+        d.opened = #open > 0 and table.concat(open, ",") or "nothing"
+        d.tooltip = tip and tip:IsShown() and (tip.NumLines and tip:NumLines() or 0) or 0
+    end)
+end
+
 local function HookSetItemRef()
     if M.itemRefHooked then return end
     M.itemRefHooked = true
+    if _G.SetItemRef then pcall(hooksecurefunc, "SetItemRef", function(link) WatchTradeLink(link) end) end
     if EventRegistry and EventRegistry.RegisterCallback then
         pcall(EventRegistry.RegisterCallback, EventRegistry, "SetItemRef", function(_, link) OnLink(link) end, M)
     end
