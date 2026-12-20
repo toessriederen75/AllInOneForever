@@ -8,6 +8,7 @@ ns.L = L
 
 if GetLocale() == "deDE" then
     L["Paladin"] = "Paladin"
+    L["Mage"] = "Magier"
     L["Bags"]                 = "Taschen"
     L["Bank"]                 = "Bank"
     L["Guild Bank"]           = "Gildenbank"

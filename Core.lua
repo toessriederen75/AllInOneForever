@@ -337,6 +337,8 @@ AIO.sections = {
     -- One tab per class for what only that class needs; shown to that class.
     { key = "paladin", label = L["Paladin"], icon = "Interface\\Icons\\Spell_Holy_SealOfMight", noOverview = true,
       intro = "", class = "PALADIN" },
+    { key = "mage", label = L["Mage"], icon = "Interface\\Icons\\Spell_Arcane_TeleportStormWind", noOverview = true,
+      intro = "", class = "MAGE" },
 }
 
 -- The helpers-only build has no other tabs.
@@ -371,6 +373,7 @@ AIO.categories = {
     { key = "castbar",    section = "castbar", label = L["Cast bar"],  hideHeader = true },
     { key = "gtfo",       section = "gtfo",    label = L["Danger alarm"],         hideHeader = true },
     { key = "paladin",    section = "paladin", label = L["Paladin"],     hideHeader = true },
+    { key = "mage",       section = "mage",    label = L["Mage"],        hideHeader = true },
 }
 
 -- Class tabs only for that class.

@@ -53,11 +53,21 @@ if GetLocale() == "deDE" then
     L["Seals"]                  = "Siegel"
     L["Click: open the list · Alt + drag: move"] = "Klick: Liste öffnen · Alt + Ziehen: verschieben"
     L["Changes take effect after combat."] = "Änderungen gelten nach dem Kampf."
+    L["Teleport menu"]          = "Teleport-Menü"
+    L["Portal menu"]            = "Portal-Menü"
+    L["Teleports"]              = "Teleports"
+    L["Portals"]                = "Portale"
+    L["Mage: all teleports behind one button."] = "Magier: alle Teleports hinter einem Knopf."
+    L["Mage: all portals behind one button."]   = "Magier: alle Portale hinter einem Knopf."
+    L["Mages only. One button opens a list of every teleport you know; a click on one casts it. The button shows the teleport you used last. Hold Alt and drag it to move it."] =
+        "Nur für Magier. Ein Knopf öffnet eine Liste aller Teleports, die du kennst; ein Klick darauf wirkt ihn. Der Knopf zeigt den zuletzt benutzten Teleport. Mit gedrückter Alt-Taste verschiebst du ihn."
+    L["Mages only. One button opens a list of every portal you know; a click on one opens it for your group. The button shows the portal you used last. Hold Alt and drag it to move it."] =
+        "Nur für Magier. Ein Knopf öffnet eine Liste aller Portale, die du kennst; ein Klick darauf öffnet es für deine Gruppe. Der Knopf zeigt das zuletzt benutzte Portal. Mit gedrückter Alt-Taste verschiebst du ihn."
 end
 
-local function IsPaladin()
+local function IsClass(want)
     local _, class = UnitClass("player")
-    return class == "PALADIN"
+    return class == (want or "PALADIN")
 end
 
 local function SpellName(id)
@@ -168,7 +178,7 @@ local function NewMenu(key, spec)
 
     local M = AIO:NewModule(key, {
         title = spec.title, short = spec.short, desc = spec.desc,
-        category = "paladin", default = true, defaults = defaults, options = options,
+        category = spec.category or "paladin", default = true, defaults = defaults, options = options,
     })
 
     local main, flyout
@@ -308,7 +318,7 @@ local function NewMenu(key, spec)
     end
 
     function M:OnEnable()
-        if not IsPaladin() then return end
+        if not IsClass(spec.class) then return end
         if InCombatLockdown() then self.pending = true return end
         Build()
         self:Place()
@@ -361,4 +371,26 @@ NewMenu("seals", {
     point = { "CENTER", "UIParent", "CENTER", -210, -160 },
     -- Righteousness, Crusader, Command, Justice, Light, Wisdom, Blood, Vengeance, Martyr
     spells = { 20154, 21082, 20375, 20164, 20165, 20166, 31892, 31801, 348700 },
+})
+
+-- Mage: teleports and portals. Stormwind, Ironforge, Darnassus, Exodar,
+-- Theramore, Shattrath (Alliance); Orgrimmar, Undercity, Thunder Bluff,
+-- Silvermoon, Stonard, Shattrath (Horde). Only the known ones are listed;
+-- the spell book adds any others that begin the same way.
+NewMenu("teleports", {
+    title = L["Teleport menu"], name = L["Teleports"],
+    short = L["Mage: all teleports behind one button."],
+    desc  = L["Mages only. One button opens a list of every teleport you know; a click on one casts it. The button shows the teleport you used last. Hold Alt and drag it to move it."],
+    icon  = 135763, class = "MAGE", category = "mage", self = true,
+    point = { "CENTER", "UIParent", "CENTER", -260, -160 },
+    spells = { 3561, 3562, 3565, 32271, 49359, 33690, 3567, 3563, 3566, 32272, 49358, 35715 },
+})
+
+NewMenu("portals", {
+    title = L["Portal menu"], name = L["Portals"],
+    short = L["Mage: all portals behind one button."],
+    desc  = L["Mages only. One button opens a list of every portal you know; a click on one opens it for your group. The button shows the portal you used last. Hold Alt and drag it to move it."],
+    icon  = 135748, class = "MAGE", category = "mage", self = true,
+    point = { "CENTER", "UIParent", "CENTER", -210, -160 },
+    spells = { 10059, 11416, 11419, 32266, 49360, 33691, 11417, 11418, 11420, 32267, 49361, 35717 },
 })
