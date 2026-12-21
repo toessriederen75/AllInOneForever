@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.63.2
+- **Fixed: Sparkles error "attempt to index a secret table value"**
+
 ## 2.63.1
 - **Righteous Fury reminder for Protection paladins, like the Well Fed reminder**
 - **Profession links: diagnostics**

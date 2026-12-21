@@ -122,6 +122,31 @@ local function Ask(fn, ...)
     if ok and not IsSecret(r) then return r end
 end
 
+-- The lines of a tooltip data table as plain values. Forever can hand out
+-- parts of it (a line, its colour) as hidden values: those are left out.
+local function Field(t, k)
+    if type(t) ~= "table" or IsSecret(t) then return nil end
+    local ok, v = pcall(function() return t[k] end)
+    if ok and not IsSecret(v) then return v end
+end
+
+local function SafeLines(data)
+    local lines = Field(data, "lines")
+    local out = {}
+    if type(lines) ~= "table" then return out end
+    for i = 1, 40 do
+        local line = Field(lines, i)
+        if line == nil then break end
+        if type(line) == "table" then
+            local c = Field(line, "leftColor")
+            local text = Field(line, "leftText")
+            out[#out + 1] = { type(text) == "string" and text or nil,
+                Field(c, "r"), Field(c, "g"), Field(c, "b"), kind = Field(line, "type") }
+        end
+    end
+    return out
+end
+
 local function GetCV(name)
     local get = (C_CVar and C_CVar.GetCVar) or GetCVar
     local ok, v = pcall(get, name)
@@ -224,8 +249,8 @@ local function NeededForQuest(unit, name)
     if CQ and CQ.UnitIsRelatedToActiveQuest and Ask(CQ.UnitIsRelatedToActiveQuest, unit) == true then return true end
     if QUEST_LINE and C_TooltipInfo and C_TooltipInfo.GetUnit then
         local data = Ask(C_TooltipInfo.GetUnit, unit)
-        for _, line in ipairs(type(data) == "table" and data.lines or {}) do
-            if line.type == QUEST_LINE then return true end
+        for _, line in ipairs(SafeLines(data)) do
+            if line.kind == QUEST_LINE then return true end
         end
     end
     name = name or Ask(UnitName, unit)
@@ -362,14 +387,7 @@ end
 local function TooltipLines(unit)
     if C_TooltipInfo and C_TooltipInfo.GetUnit then
         local data = Ask(C_TooltipInfo.GetUnit, unit)
-        if type(data) == "table" and type(data.lines) == "table" then
-            local out = {}
-            for i, line in ipairs(data.lines) do
-                local c = line.leftColor
-                out[i] = { line.leftText, c and c.r, c and c.g, c and c.b }
-            end
-            return out
-        end
+        if type(data) == "table" and not IsSecret(data) then return SafeLines(data) end
     end
     local tip = ScanTip()
     if not pcall(tip.SetUnit, tip, unit) then return {} end
