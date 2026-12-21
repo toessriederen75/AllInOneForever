@@ -2,7 +2,7 @@
 -- one button; a click opens a list of every spell of that kind you know, a
 -- click on one casts it (blessings on your target, on yourself without a
 -- friendly target, as the game does; seals on yourself). The button shows
--- the spell used last. Alt + drag moves it.
+-- the menu's own symbol. Alt + drag moves it.
 --
 -- Which spells: a list of the known ones, plus every spell in your spell
 -- book whose name begins like them ("Seal …", "Siegel …"), so seals or
@@ -34,12 +34,12 @@ end
 if GetLocale() == "deDE" then
     L["Blessing menu"]          = "Segen-Menü"
     L["Paladin: all blessings behind one button."] = "Paladin: alle Segen hinter einem Knopf."
-    L["Paladins only. One button opens a list of every blessing you know; a click on one casts it on your target. The button shows the blessing you used last. Hold Alt and drag it to move it."] =
-        "Nur für Paladine. Ein Knopf öffnet eine Liste aller Segen, die du kennst; ein Klick darauf wirkt ihn auf dein Ziel. Der Knopf zeigt den zuletzt benutzten Segen. Mit gedrückter Alt-Taste verschiebst du ihn."
+    L["Paladins only. One button opens a list of every blessing you know; a click on one casts it on your target. The button shows the menu's symbol. Hold Alt and drag it to move it."] =
+        "Nur für Paladine. Ein Knopf öffnet eine Liste aller Segen, die du kennst; ein Klick darauf wirkt ihn auf dein Ziel. Der Knopf zeigt das Symbol des Menüs. Mit gedrückter Alt-Taste verschiebst du ihn."
     L["Seal menu"]              = "Siegel-Menü"
     L["Paladin: all seals behind one button."] = "Paladin: alle Siegel hinter einem Knopf."
-    L["Paladins only. One button opens a list of every seal you know; a click on one casts it. The button shows the seal you used last. Hold Alt and drag it to move it."] =
-        "Nur für Paladine. Ein Knopf öffnet eine Liste aller Siegel, die du kennst; ein Klick darauf wirkt es. Der Knopf zeigt das zuletzt benutzte Siegel. Mit gedrückter Alt-Taste verschiebst du ihn."
+    L["Paladins only. One button opens a list of every seal you know; a click on one casts it. The button shows the menu's symbol. Hold Alt and drag it to move it."] =
+        "Nur für Paladine. Ein Knopf öffnet eine Liste aller Siegel, die du kennst; ein Klick darauf wirkt es. Der Knopf zeigt das Symbol des Menüs. Mit gedrückter Alt-Taste verschiebst du ihn."
     L["Greater blessings"]      = "Grosse Segen"
     L["Close the list after casting"] = "Liste nach dem Wirken schliessen"
     L["List opens"]             = "Liste öffnet sich"
@@ -53,16 +53,17 @@ if GetLocale() == "deDE" then
     L["Seals"]                  = "Siegel"
     L["Click: open the list · Alt + drag: move"] = "Klick: Liste öffnen · Alt + Ziehen: verschieben"
     L["Changes take effect after combat."] = "Änderungen gelten nach dem Kampf."
+    L["Button shows the spell used last"] = "Knopf zeigt den zuletzt benutzten Zauber"
     L["Teleport menu"]          = "Teleport-Menü"
     L["Portal menu"]            = "Portal-Menü"
     L["Teleports"]              = "Teleports"
     L["Portals"]                = "Portale"
     L["Mage: all teleports behind one button."] = "Magier: alle Teleports hinter einem Knopf."
     L["Mage: all portals behind one button."]   = "Magier: alle Portale hinter einem Knopf."
-    L["Mages only. One button opens a list of every teleport you know; a click on one casts it. The button shows the teleport you used last. Hold Alt and drag it to move it."] =
-        "Nur für Magier. Ein Knopf öffnet eine Liste aller Teleports, die du kennst; ein Klick darauf wirkt ihn. Der Knopf zeigt den zuletzt benutzten Teleport. Mit gedrückter Alt-Taste verschiebst du ihn."
-    L["Mages only. One button opens a list of every portal you know; a click on one opens it for your group. The button shows the portal you used last. Hold Alt and drag it to move it."] =
-        "Nur für Magier. Ein Knopf öffnet eine Liste aller Portale, die du kennst; ein Klick darauf öffnet es für deine Gruppe. Der Knopf zeigt das zuletzt benutzte Portal. Mit gedrückter Alt-Taste verschiebst du ihn."
+    L["Mages only. One button opens a list of every teleport you know; a click on one casts it. The button shows the menu's symbol. Hold Alt and drag it to move it."] =
+        "Nur für Magier. Ein Knopf öffnet eine Liste aller Teleports, die du kennst; ein Klick darauf wirkt ihn. Der Knopf zeigt das Symbol des Menüs. Mit gedrückter Alt-Taste verschiebst du ihn."
+    L["Mages only. One button opens a list of every portal you know; a click on one opens it for your group. The button shows the menu's symbol. Hold Alt and drag it to move it."] =
+        "Nur für Magier. Ein Knopf öffnet eine Liste aller Portale, die du kennst; ein Klick darauf öffnet es für deine Gruppe. Der Knopf zeigt das Symbol des Menüs. Mit gedrückter Alt-Taste verschiebst du ihn."
 end
 
 local function IsClass(want)
@@ -160,7 +161,7 @@ end
 
 local function NewMenu(key, spec)
     local defaults = {
-        close = true, direction = "UP", size = 40, last = nil, greater = true,
+        close = true, direction = "UP", size = 40, last = nil, greater = true, showLast = false,
         point = spec.point,
     }
     local options = {}
@@ -168,6 +169,7 @@ local function NewMenu(key, spec)
         options[#options + 1] = { type = "toggle", key = "greater", label = L["Greater blessings"], half = true }
     end
     options[#options + 1] = { type = "toggle", key = "close", label = L["Close the list after casting"], half = true }
+    options[#options + 1] = { type = "toggle", key = "showLast", label = L["Button shows the spell used last"], half = true }
     options[#options + 1] = { type = "select", key = "direction", label = L["List opens"], width = 140, values = {
         { value = "UP", label = L["Up"] }, { value = "DOWN", label = L["Down"] },
         { value = "LEFT", label = L["Left"] }, { value = "RIGHT", label = L["Right"] } } }
@@ -189,9 +191,15 @@ local function NewMenu(key, spec)
         if point then M.db.point = { point, "UIParent", rel, math.floor((x or 0) + 0.5), math.floor((y or 0) + 0.5) } end
     end
 
+    -- The button shows one fixed symbol for the menu (or, if chosen, the
+    -- spell used last).
     local function ShowLast()
-        local _, icon = SpellName(M.db.last or spec.spells[1])
-        main.icon:SetTexture(icon or spec.icon)
+        local icon = spec.icon
+        if M.db.showLast then
+            local _, last = SpellName(M.db.last or spec.spells[1])
+            icon = last or icon
+        end
+        main.icon:SetTexture(icon)
     end
 
     --- The spells to list, in order: the known ones of our list, then the
@@ -354,8 +362,8 @@ end
 NewMenu("blessings", {
     title = L["Blessing menu"], name = L["Blessings"],
     short = L["Paladin: all blessings behind one button."],
-    desc  = L["Paladins only. One button opens a list of every blessing you know; a click on one casts it on your target. The button shows the blessing you used last. Hold Alt and drag it to move it."],
-    icon  = 135995,
+    desc  = L["Paladins only. One button opens a list of every blessing you know; a click on one casts it on your target. The button shows the menu's symbol. Hold Alt and drag it to move it."],
+    icon  = "Interface\\Icons\\Spell_Holy_GreaterBlessingofKings",
     point = { "CENTER", "UIParent", "CENTER", -260, -160 },
     -- Rank 1 of each; the name casts the highest rank you know.
     spells = { 20217, 19740, 19742, 1038, 19977, 20911, 1022, 1044, 6940 },
@@ -365,8 +373,8 @@ NewMenu("blessings", {
 NewMenu("seals", {
     title = L["Seal menu"], name = L["Seals"],
     short = L["Paladin: all seals behind one button."],
-    desc  = L["Paladins only. One button opens a list of every seal you know; a click on one casts it. The button shows the seal you used last. Hold Alt and drag it to move it."],
-    icon  = 135960,
+    desc  = L["Paladins only. One button opens a list of every seal you know; a click on one casts it. The button shows the menu's symbol. Hold Alt and drag it to move it."],
+    icon  = "Interface\\Icons\\Spell_Holy_RighteousnessAura",
     self  = true,
     point = { "CENTER", "UIParent", "CENTER", -210, -160 },
     -- Righteousness, Crusader, Command, Justice, Light, Wisdom, Blood, Vengeance, Martyr
@@ -380,8 +388,8 @@ NewMenu("seals", {
 NewMenu("teleports", {
     title = L["Teleport menu"], name = L["Teleports"],
     short = L["Mage: all teleports behind one button."],
-    desc  = L["Mages only. One button opens a list of every teleport you know; a click on one casts it. The button shows the teleport you used last. Hold Alt and drag it to move it."],
-    icon  = 135763, class = "MAGE", category = "mage", self = true,
+    desc  = L["Mages only. One button opens a list of every teleport you know; a click on one casts it. The button shows the menu's symbol. Hold Alt and drag it to move it."],
+    icon  = "Interface\\Icons\\INV_Misc_Rune_06", class = "MAGE", category = "mage", self = true,
     point = { "CENTER", "UIParent", "CENTER", -260, -160 },
     spells = { 3561, 3562, 3565, 32271, 49359, 33690, 3567, 3563, 3566, 32272, 49358, 35715 },
 })
@@ -389,8 +397,8 @@ NewMenu("teleports", {
 NewMenu("portals", {
     title = L["Portal menu"], name = L["Portals"],
     short = L["Mage: all portals behind one button."],
-    desc  = L["Mages only. One button opens a list of every portal you know; a click on one opens it for your group. The button shows the portal you used last. Hold Alt and drag it to move it."],
-    icon  = 135748, class = "MAGE", category = "mage", self = true,
+    desc  = L["Mages only. One button opens a list of every portal you know; a click on one opens it for your group. The button shows the menu's symbol. Hold Alt and drag it to move it."],
+    icon  = "Interface\\Icons\\INV_Misc_Rune_08", class = "MAGE", category = "mage", self = true,
     point = { "CENTER", "UIParent", "CENTER", -210, -160 },
     spells = { 10059, 11416, 11419, 32266, 49360, 33691, 11417, 11418, 11420, 32267, 49361, 35717 },
 })

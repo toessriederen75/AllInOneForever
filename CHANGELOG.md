@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.63.3
+- **Teleport, portal, blessing and seal buttons show a fixed symbol**
+
 ## 2.63.2
 - **Fixed: Sparkles error "attempt to index a secret table value"**
 
