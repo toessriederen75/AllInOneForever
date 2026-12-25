@@ -30,6 +30,8 @@ local M = AIO:NewModule("questturnin", {
     category = "maps",
     default  = true,
     defaults = { size = 24 },
+    -- Questie puts its own marks on the world map.
+    conflicts = { "Questie" },
     options  = {
         { type = "slider", key = "size", label = L["Mark size"], min = 14, max = 40, step = 2 },
     },
@@ -209,10 +211,17 @@ end
 -- ---------------------------------------------------------------------------
 
 local pending
-local function Soon()
+local function Soon(delay)
     if pending then return end
     pending = true
-    C_Timer.After(0.2, function() pending = false; M:Refresh() end)
+    C_Timer.After(type(delay) == "number" and delay or 0.2, function() pending = false; M:Refresh() end)
+end
+
+-- Another map: the marks of the old one go at once (they would stand on the
+-- new map for a moment), the new ones come on the next frame.
+local function MapChanged()
+    for _, p in ipairs(pins) do p:Hide() end
+    Soon(0)
 end
 
 local hooked = false
@@ -220,8 +229,9 @@ local function Hook()
     local wm = _G.WorldMapFrame
     if hooked or not wm then return end
     hooked = true
-    wm:HookScript("OnShow", Soon)
-    if wm.OnMapChanged then hooksecurefunc(wm, "OnMapChanged", Soon) end
+    wm:HookScript("OnShow", function() Soon(0) end)
+    if wm.OnMapChanged then hooksecurefunc(wm, "OnMapChanged", MapChanged) end
+    if wm.SetMapID then hooksecurefunc(wm, "SetMapID", MapChanged) end
     if wm.OnCanvasScaleChanged then hooksecurefunc(wm, "OnCanvasScaleChanged", Rescale) end
     if wm.ScrollContainer then wm.ScrollContainer:HookScript("OnSizeChanged", Soon) end
 end

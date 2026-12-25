@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.63.5
+- **Quest turn-in marks: gone at once when zooming into a zone**
+- **Quest turn-in marks pause while Questie is active**
+
 ## 2.63.4
 - **Quest tracker pauses while Questie's tracker is on**
 
