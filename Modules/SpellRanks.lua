@@ -690,7 +690,7 @@ function M:IgnoreMode(on, quiet)
     if on then
         if InCombatLockdown() then self:Print(L["Not in combat."]) return end
         -- Remember where the mode was started from, to go back there after.
-        local panel = _G.AllInOneOptions
+        local panel = AIO.optionsPanel or _G.AllInOneOptions
         self.backToList = self.list and self.list:IsShown() or false
         self.backToOptions = panel and panel:IsShown() or false
         if self.backToList then self.list:Hide() end
@@ -729,7 +729,9 @@ function M:IgnoreMode(on, quiet)
         local toOptions, toList = self.backToOptions, self.backToList
         self.backToOptions, self.backToList = nil, nil
         if quiet or not self.enabled then return end
-        if toOptions then AIO:OpenOptions("spellranks") end
+        if toOptions then
+            if AIO.newOptions then AIO:OpenNewOptions("spellranks") else AIO:OpenOptions("spellranks") end
+        end
         if toList then self:OpenList() end
     end
 end

@@ -22,6 +22,7 @@ Window.lua
 Windows.lua
 Sort.lua
 Options.lua
+OptionsNew.lua
 Bags.lua
 
 Modules\Merchant.lua

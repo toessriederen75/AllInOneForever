@@ -1127,6 +1127,8 @@ SlashCmdList.ALLINONE = function(msg)
         AIO:Sort(rest == "bank" and "bank" or "inventory")
     elseif cmd == "config" or cmd == "options" then
         AIO:OpenOptions()
+    elseif cmd == "neu" or cmd == "new" then
+        AIO:OpenNewOptions(rest ~= "" and rest or nil)   -- trial of the redesigned options
     elseif cmd == "forget" and rest ~= "" then
         AIO:ForgetCharacter(rest)
     else

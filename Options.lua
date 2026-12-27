@@ -42,6 +42,7 @@ local function Setter(m, e)
         if e.set then e.set(v) else m.db[e.key] = v end
         AIO:SettingChanged(m, e.key, v)
         if panel and panel.RefreshPage then panel:RefreshPage() end
+        if AIO.optionsPanel then AIO.optionsPanel:RefreshPage() end   -- the new window
     end
 end
 
@@ -123,6 +124,9 @@ local function BuildEntry(parent, m, e, width)
         return f, h
     end
 end
+
+-- The redesigned window (OptionsNew.lua) draws its settings with the same code.
+AIO.optionsKit = { Entry = BuildEntry }
 
 local function BuildModulePage(page, m)
     local width = page.child:GetWidth() - 20
@@ -798,6 +802,8 @@ local function Build()
 end
 
 function AIO:OpenOptions(key)
+    if self.optionsPanel then self.optionsPanel:Hide() end
+    self.newOptions = nil
     if not panel then Build() end
     if panel:IsShown() and not key then panel:Hide() return end
     panel:Show()
