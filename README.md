@@ -19,7 +19,7 @@ One addon instead of a dozen, written to use as little memory and CPU as possibl
 - **Danger alarm** – a sound for fatigue, drowning and being attacked while away.
 - **Comfort** – mail helpers, error filter, fast loot and other small automations.
 
-Slash commands: `/aio` (bags), `/aio options`, `/aio info`, `/aio map`.
+Slash commands: `/aio` (bags), `/aio options`, `/aio move` (move elements on the screen), `/aio info`, `/aio map`.
 
 ## Installation
 

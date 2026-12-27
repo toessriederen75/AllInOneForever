@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.64.0 – New options window
+- **New options window: one list of topics, every module on one line, settings open right below it**
+- **Search and filter (only active / only switched off) through all topics**
+- **Move elements: shows everything movable at once, also with `/aio move`**
+- **Transfer settings to another computer as text, including mail contacts**
+- **"New" mark on modules added by an update, gone once clicked**
+
 ## 2.63.5
 - **Quest turn-in marks: gone at once when zooming into a zone**
 - **Quest turn-in marks pause while Questie is active**
