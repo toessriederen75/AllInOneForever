@@ -420,7 +420,7 @@ function AIO:ToggleQuestAuto()
     self:SetModuleEnabled("questauto", on)
     Q:Print(L["Quests accepted and turned in for you: %s"],
         on and ("|cff40ff40" .. L["on"] .. "|r") or ("|cffff4040" .. L["off"] .. "|r"))
-    if AIO.RefreshOptions then pcall(AIO.RefreshOptions, AIO) end
+    AIO:RefreshOptions()
 end
 
 local function KeyText()

@@ -162,7 +162,7 @@ local keyButton = AIO.KEYRING and {
     click = function(w)
         AIO.settings.showKeyring = not AIO.settings.showKeyring
         AIO:RefreshAll()
-        if AIO.RefreshOptionsPage then AIO:RefreshOptionsPage() end
+        AIO:RefreshOptions()
     end,
 } or nil
 

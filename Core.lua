@@ -390,24 +390,6 @@ do
     end
 end
 
-function AIO:SectionOf(key)
-    local sec = key and key:match("^__overview:(.+)$")
-    if sec then return sec end
-    local catKey = key and key:match("^__cat:(.+)$")
-    if catKey then
-        for _, cat in ipairs(self.categories) do
-            if cat.key == catKey then return cat.section end
-        end
-    end
-    local m = key and self.modules[key]
-    if m then
-        for _, cat in ipairs(self.categories) do
-            if cat.key == m.category then return cat.section end
-        end
-    end
-    return self.sections[1].key
-end
-
 AIO.modules, AIO.moduleOrder = {}, {}
 local Module = {}
 Module.__index = Module
@@ -444,6 +426,29 @@ function AIO:ModuleDB(key)
     if db.enabled == nil then db.enabled = m.default end
     CopyDefaults(db, m.defaults)
     return db
+end
+
+-- Added shortly before the mark existed: marked once for everyone updating.
+local RECENT = { "buffminutes", "sparkles", "furyreminder", "teleports", "portals" }
+
+--- Notes the modules that came with an update (no saved settings yet, while
+--- others have some). The options mark them "New" until they are clicked.
+function AIO:MarkNewModules(fresh)
+    local s = self.settings
+    s.newModules = s.newModules or {}
+    if not fresh and next(s.modules) then
+        for _, key in ipairs(self.moduleOrder) do
+            if s.modules[key] == nil then s.newModules[key] = true end
+        end
+        if not s.newSeeded then
+            for _, key in ipairs(RECENT) do s.newModules[key] = true end
+        end
+    end
+    s.newSeeded = true
+    -- Taken out of the addon since.
+    for key in pairs(s.newModules) do
+        if not self.modules[key] then s.newModules[key] = nil end
+    end
 end
 
 -- The first add-on of the module's conflicts list that is loaded, if any.
@@ -928,6 +933,7 @@ end
 AIO:On("ADDON_LOADED", function(name)
     if name == ADDON then
         local dbName = ns.dbName or "AllInOneDB"
+        local fresh = _G[dbName] == nil   -- the addon's very first start
         _G[dbName] = _G[dbName] or {}
         local db = _G[dbName]
         db.settings = CopyDefaults(db.settings or {}, AIO.defaults)
@@ -940,6 +946,7 @@ AIO:On("ADDON_LOADED", function(name)
         for _, key in ipairs({ "raidframes", "raidclick", "raidhover", "raidbuffs", "raidpanels", "raidprofiles", "raidtanks" }) do
             db.settings.modules[key] = nil
         end
+        AIO:MarkNewModules(fresh)
         db.settings.sortSkip = nil     -- the whole-bag list was taken out again
         -- A build can change a setting once for everyone (Forever: keyring off).
         db.settings.resetDone = db.settings.resetDone or {}
@@ -1127,8 +1134,8 @@ SlashCmdList.ALLINONE = function(msg)
         AIO:Sort(rest == "bank" and "bank" or "inventory")
     elseif cmd == "config" or cmd == "options" then
         AIO:OpenOptions()
-    elseif cmd == "neu" or cmd == "new" then
-        AIO:OpenNewOptions(rest ~= "" and rest or nil)   -- trial of the redesigned options
+    elseif cmd == "move" then
+        AIO:MoveMode(not AIO.moving)
     elseif cmd == "forget" and rest ~= "" then
         AIO:ForgetCharacter(rest)
     else
@@ -1143,7 +1150,7 @@ SlashCmdList.ALLINONE = function(msg)
             end
         end
         if not handled then
-            AIO:Print(L["Commands: /aio, /aio bank, /aio guild, /aio sort, /aio config, /aio forget NAME"])
+            AIO:Print(L["Commands: /aio, /aio bank, /aio guild, /aio sort, /aio config, /aio move, /aio forget NAME"])
         end
     end
 end

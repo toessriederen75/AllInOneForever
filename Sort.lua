@@ -448,8 +448,7 @@ function AIO:SlotLockMode(on, fromOptions)
     if on then
         if InCombatLockdown() then self:Print(L["Can't sort in combat."]) return end
         backToOptions = fromOptions
-        local options = fromOptions and (self.optionsPanel or _G.AllInOneOptions)
-        if options then options:Hide() end
+        if fromOptions and _G.AllInOneOptions then AllInOneOptions:Hide() end
         self.lockMode = true
         self:Show("inventory")
         -- At the bank its slots can be locked too.
@@ -487,7 +486,7 @@ function AIO:SlotLockMode(on, fromOptions)
         self:RefreshAll()
         if backToOptions then
             backToOptions = nil
-            if self.newOptions then self:OpenNewOptions("bags") else self:OpenOptions("bags") end
+            self:OpenOptions("bags")
         end
     end
 end

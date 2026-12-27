@@ -486,8 +486,7 @@ end
 -- The page is drawn once; a new alarm or a change redraws it while it is open.
 RefreshPage = function()
     AIO:Later("gtfoPage", function()
-        local p = AIO.optionsPanel or _G.AllInOneOptions
-        if p and p:IsShown() and p.RefreshPage then p:RefreshPage() end
+        AIO:RefreshOptions()
     end)
 end
 

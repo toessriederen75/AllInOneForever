@@ -22,7 +22,8 @@ Window.lua
 Windows.lua
 Sort.lua
 Options.lua
-OptionsNew.lua
+MoveMode.lua
+Transfer.lua
 Bags.lua
 
 Modules\Merchant.lua

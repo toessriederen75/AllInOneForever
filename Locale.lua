@@ -110,8 +110,8 @@ if GetLocale() == "deDE" then
     L["Reset positions"]      = "Positionen zurücksetzen"
     L["Forgot %s."]           = "%s vergessen."
     L["No saved character called %s on this realm."] = "Kein gespeicherter Charakter %s auf diesem Realm."
-    L["Commands: /aio, /aio bank, /aio guild, /aio sort, /aio config, /aio forget NAME"] =
-        "Befehle: /aio, /aio bank, /aio guild, /aio sort, /aio config, /aio forget NAME"
+    L["Commands: /aio, /aio bank, /aio guild, /aio sort, /aio config, /aio move, /aio forget NAME"] =
+        "Befehle: /aio, /aio bank, /aio guild, /aio sort, /aio config, /aio move, /aio forget NAME"
 
     -- framework, options window, bag page
     L["Merchants & NPCs"]     = "Händler & NPCs"
